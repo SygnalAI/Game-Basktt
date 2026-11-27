@@ -1,5 +1,5 @@
 'use strict';
-/* Fyzika hřiště: hráči, míč, břevna a góly. */
+/* Fyzika hřiště: hráči, míč, koše a body. */
 
 const IDLE = Object.freeze({ left: false, right: false, jump: false, kick: false });
 const CHEER = Object.freeze({ left: false, right: false, jump: true, kick: false });
@@ -26,6 +26,8 @@ class Ball {
     this.carryBy = -1;  // Marsal drží míč nad hlavou před hodem
     this.carryT = 0;
     this.swished = false;
+    this.fromX = x;       // odkud šel poslední dotek (trojka / dvojka)
+    this.scoredSide = -1; // koš, kterým míč právě propadl (aby se nepočítal dvakrát)
     this.idle = 0;
     this.stuck = 0;
     this.stale = 0;
@@ -199,7 +201,6 @@ function collideBallRect(b, x0, y0, x1, y1, e) {
   return { nx, ny, impact: Math.max(0, -vn) };
 }
 
-const goalRect = (side) => (side === 0 ? [0, GOAL_W] : [W - GOAL_W, W]);
 
 class Match {
   // setup: { format, level, teams: [..2], players: [{ char, team, ctrl, name }] }
@@ -401,6 +402,7 @@ class Match {
       if (b.basketT > 0 && (b.lastTouch === p || b.swished)) continue;
       if (this.ballVsPlayer(p)) {
         this.touchAt[p.team] = this.playT;
+        if (b.lastTouch === p) b.fromX = p.x;
         if (b.basketT > 0) {
           b.basketT = 0; // obránce trojku vyrazil
           this.onEvent('unbasket', { x: b.x, y: b.y });
@@ -427,7 +429,7 @@ class Match {
       this.pinchT = 0;
     }
     if (!pen) this.settleBall();
-    if (this.goalTeam < 0 && !this.locked) this.checkGoal();
+    if (this.goalTeam < 0 && !this.locked) this.checkGoal(py);
 
     // Míč, který se nehýbe, i když by měl padat (zaklíněný mezi hlavou, stěnou
     // a břevnem), vyskočí zpátky do hry.
@@ -623,7 +625,7 @@ class Match {
     const b = this.ball, p = this.players[b.carryBy];
     b.carryBy = -1;
     const t = b.basketSide;
-    const hx = t === 0 ? GOAL_W * 0.5 : W - GOAL_W * 0.5, hy = BASKET_Y;
+    const hx = hoopX(t), hy = HOOP_Y;
     const g = PHYS.ballGravity, apex = 40;
     const up = Math.max(30, b.y - apex), down = Math.max(30, hy - apex);
     const t1 = Math.sqrt((2 * up) / g), t2 = Math.sqrt((2 * down) / g);
@@ -634,54 +636,18 @@ class Match {
     this.onEvent('basketshot', { x: b.x, y: b.y });
   }
 
-  // Zablokovaná brána: míč i hráči z ní musí ven.
+  // Zablokovaný koš: míč z obroučky ven (nahoru a do hřiště).
   clearGoal(t) {
-    const b = this.ball, line = t === 0 ? GOAL_W : W - GOAL_W, s = t === 0 ? 1 : -1;
-    if (b.y + b.r > BAR_Y && (b.x - line) * s < b.r) {
-      b.x = line + s * (b.r + 2);
-      b.vx = s * Math.max(Math.abs(b.vx) * 0.5, 200);
-    }
-  }
-
-  // Hráč nesmí do zablokované brány (pod břevnem).
-  blockPlayer(p) {
-    for (let t = 0; t < 2; t++) {
-      if (this.blocks[t] <= 0 || p.y + p.R < BAR_Y) continue;
-      const line = t === 0 ? GOAL_W : W - GOAL_W, s = t === 0 ? 1 : -1;
-      const min = p.R * 0.7;
-      if ((p.x - line) * s < min) {
-        p.x = line + s * min;
-        if (p.vx * s < 0) p.vx = 0;
-      }
+    const b = this.ball, hx = hoopX(t);
+    if (Math.abs(b.x - hx) < RIM_HALF + b.r && Math.abs(b.y - HOOP_Y) < b.r + 10) {
+      b.y = HOOP_Y - 12 - b.r;
+      b.vy = Math.min(b.vy, -260);
+      b.vx = (t === 0 ? 1 : -1) * Math.max(Math.abs(b.vx) * 0.5, 160);
     }
   }
 
   playerWorld(p) {
-    const R = p.R, foot = p.F;
     this.clampPlayer(p);
-    this.blockPlayer(p);
-    for (let side = 0; side < 2; side++) {
-      const [x0, x1] = goalRect(side);
-      // na břevno se dá doskočit
-      const feet = p.y + R + foot;
-      if (p.vy >= 0 && p.x > x0 - 8 && p.x < x1 + 8 && p.prevFeet <= BAR_Y + 1 && feet >= BAR_Y) {
-        p.y = BAR_Y - R - foot;
-        p.vy = 0;
-        p.onGround = true;
-      }
-      // hlava narazí do břevna zespodu nebo z boku
-      const cx = clamp(p.x, x0, x1), cy = clamp(p.y, BAR_Y, BAR_Y + BAR_T);
-      const dx = p.x - cx, dy = p.y - cy;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < R * R && d2 > 1e-6) {
-        const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, o = R - d;
-        p.x += nx * o;
-        p.y += ny * o;
-        if (ny > 0.5 && p.vy < 0) p.vy = 0;
-        if (ny < -0.5 && p.vy > 0) { p.vy = 0; p.onGround = true; }
-        if (Math.abs(nx) > 0.5 && p.vx * nx < 0) p.vx = 0;
-      }
-    }
   }
 
   clampPlayer(p) {
@@ -793,8 +759,8 @@ class Match {
     b.rot += (b.vx / b.r) * dt;
     // průlet košem
     if (b.basketT > 0 && !b.swished && py0 < BASKET_Y && b.y >= BASKET_Y) {
-      const hx = b.basketSide === 0 ? GOAL_W * 0.5 : W - GOAL_W * 0.5;
-      if (Math.abs(b.x - hx) < 36) {
+      const hx = hoopX(b.basketSide);
+      if (Math.abs(b.x - hx) < RIM_HALF) {
         b.swished = true;
         b.vx *= 0.2;
         this.onEvent('swish', { x: hx, y: BASKET_Y, team: b.basketSide });
@@ -823,41 +789,47 @@ class Match {
       b.y = r;
       if (b.vy < 0) b.vy = -b.vy * 0.7;
     }
-    const inNet = b.y > BAR_Y + BAR_T; // pod břevnem u kraje = zadní síť
     if (b.x - r < 0) {
       b.x = r;
-      if (b.vx < 0) {
-        if (inNet && b.vx < -90) this.onEvent('net', { side: 0, y: b.y, impact: -b.vx });
-        b.vx = -b.vx * (inNet ? 0.2 : PHYS.wallBounce);
-      }
+      if (b.vx < 0) b.vx = -b.vx * PHYS.wallBounce;
     } else if (b.x + r > W) {
       b.x = W - r;
-      if (b.vx > 0) {
-        if (inNet && b.vx > 90) this.onEvent('net', { side: 1, y: b.y, impact: b.vx });
-        b.vx = -b.vx * (inNet ? 0.2 : PHYS.wallBounce);
-      }
+      if (b.vx > 0) b.vx = -b.vx * PHYS.wallBounce;
     }
-    // zablokovaná brána (hermelín, led) je pevná stěna na brankové čáře
-    for (let t = 0; t < 2; t++) {
-      if (this.blocks[t] <= 0 || b.y + r <= BAR_Y) continue;
-      const line = t === 0 ? GOAL_W : W - GOAL_W, s = t === 0 ? 1 : -1;
-      if ((b.x - line) * s < r) {
-        b.x = line + s * r;
-        if (b.vx * s < 0) {
-          const imp = Math.abs(b.vx);
-          b.vx = s * imp * 0.62;
-          if (imp > 150) this.onEvent('blockhit', { team: t, x: line, y: b.y, impact: imp, kind: this.blockKind[t] });
-        }
-      }
-    }
-    for (let side = 0; side < 2; side++) {
-      if (b.basketT > 0 && side === b.basketSide) continue; // trojka propadne střechou do brány
-      const [x0, x1] = goalRect(side);
-      const hit = collideBallRect(b, x0, BAR_Y, x1, BAR_Y + BAR_T, 0.55);
-      if (!hit) continue;
+    for (let side = 0; side < 2; side++) this.hoopWorld(b, side, dt);
+  }
+
+  // Míč proti koši: deska se stojanem (pevný blok u stěny), dva body obroučky
+  // a víko, když je koš zablokovaný (hermelín, led).
+  hoopWorld(b, side, dt) {
+    const s = side === 0 ? 1 : -1, hx = hoopX(side);
+    // daleko od koše – nic
+    if (Math.abs(b.x - hx) > RIM_HALF + HOOP_X + b.r || b.y + b.r < BOARD_TOP - 4) return;
+    const face = BOARD_X + BOARD_T;
+    const x0 = side === 0 ? 0 : W - face, x1 = side === 0 ? face : W;
+    const hit = collideBallRect(b, x0, BOARD_TOP, x1, GROUND_Y + 40, 0.62);
+    if (hit) {
       if (hit.impact > 160) this.onEvent('post', { x: b.x, y: b.y, impact: hit.impact });
-      // míč nesmí zůstat ležet na střeše branky
-      if (hit.ny < -0.7 && Math.abs(b.vx) < 140) b.vx += (side === 0 ? 1 : -1) * 700 * dt;
+      // míč nesmí zůstat ležet nahoře na desce
+      if (hit.ny < -0.7) b.vx += s * 900 * dt;
+    }
+    // Trojka (Marsal) letí obroučkou čistě
+    if (b.basketT > 0 && side === b.basketSide) return;
+    if (this.blocks[side] > 0) {
+      const lid = collideBallRect(b, hx - RIM_HALF - RIM_R, HOOP_Y - RIM_R - 4, hx + RIM_HALF + RIM_R, HOOP_Y + RIM_R, 0.5);
+      if (lid) {
+        if (lid.ny < -0.7) b.vx += s * 900 * dt;
+        if (lid.impact > 150) this.onEvent('blockhit', { team: side, x: hx, y: HOOP_Y, impact: lid.impact, kind: this.blockKind[side] });
+      }
+      return;
+    }
+    for (let k = -1; k <= 1; k += 2) {
+      const rx = hx + k * RIM_HALF;
+      const rh = collideBallCircle(b, rx, HOOP_Y, RIM_R, 0, 0, 0.5, 0);
+      if (!rh) continue;
+      if (rh.impact > 140) this.onEvent('post', { x: rx, y: HOOP_Y, impact: rh.impact });
+      // míč ležící na obroučce sklouzne (dovnitř nebo ven podle strany)
+      if (rh.ny < -0.85 && Math.abs(b.vx) < 120) b.vx += (b.x >= rx ? 1 : -1) * 700 * dt;
     }
   }
 
@@ -1041,16 +1013,29 @@ class Match {
     }
   }
 
-  checkGoal() {
+  // Koš: střed míče projde výšku obroučky shora dolů mezi jejími okraji.
+  checkGoal(py) {
     const b = this.ball;
-    if (b.y <= BAR_Y) return;
-    let team = -1;
-    if (b.x + b.r < GOAL_W) team = 1; // celý míč za čarou levé branky – skóruje pravý tým
-    else if (b.x - b.r > W - GOAL_W) team = 0;
-    if (team < 0 || this.blocks[1 - team] > 0) return;
+    for (let side = 0; side < 2; side++) {
+      const hx = hoopX(side);
+      if (b.scoredSide === side) {
+        if (b.y < HOOP_Y - 60 || Math.abs(b.x - hx) > RIM_HALF + 60 || b.y > GROUND_Y - b.r - 2) b.scoredSide = -1;
+        continue;
+      }
+      if (!(py < HOOP_Y && b.y >= HOOP_Y && Math.abs(b.x - hx) < RIM_HALF - RIM_R)) continue;
+      if (this.blocks[side] > 0) continue;
+      b.scoredSide = side;
+      this.score_(1 - side, side);
+      return;
+    }
+  }
+
+  score_(team, side) {
+    const b = this.ball;
+    const pts = pointsFor(side, b.fromX, b.lastHow);
     this.goalTeam = team;
     this.celebrate = team;
-    this.score[team]++;
+    this.score[team] += pts;
     const s = b.lastTouch;
     if (s && s.team === team) {
       s.celeb = Math.random() < 0.75 ? 'slide' : 'plane';
@@ -1058,6 +1043,6 @@ class Match {
       s.celebDir = -s.dir; // k vlastním fanouškům
       s.face = s.celebDir;
     }
-    this.onEvent('goal', { team, scorer: s, scorerIdx: s ? this.players.indexOf(s) : -1, own: !!s && s.team !== team, how: b.lastHow });
+    this.onEvent('goal', { team, pts, scorer: s, scorerIdx: s ? this.players.indexOf(s) : -1, own: !!s && s.team !== team, how: b.lastHow });
   }
 }

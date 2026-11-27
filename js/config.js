@@ -13,6 +13,24 @@ const GOAL_H = 228;              // výška horní hrany břevna nad trávníkem
 const BAR_T = 12;                // tloušťka břevna
 const BAR_Y = GROUND_Y - GOAL_H; // horní hrana břevna
 const STEP = 1 / 120;            // pevný krok fyziky v sekundách
+
+// Koše: obroučka (dva body), deska a stojan. Koš 0 je vlevo a brání ho tým 0.
+const HOOP_X = 92;     // od stěny ke středu obroučky
+const HOOP_Y = 290;    // výška obroučky
+const RIM_HALF = 38;   // od středu obroučky k jejímu okraji
+const RIM_R = 5;       // tloušťka obroučky (poloměr bodu)
+const BOARD_X = 34;    // přední hrana stojanu s deskou od stěny
+const BOARD_T = 8;     // tloušťka desky
+const BOARD_TOP = 180; // horní hrana desky
+const BOARD_BOT = 316; // spodní hrana desky (pod ní stojan)
+const THREE_D = 400;   // trojka: hod z dálky aspoň tolik od středu koše
+const hoopX = (side) => (side === 0 ? HOOP_X : W - HOOP_X);
+// Kolik bodů dá míč, který propadl košem `side`.
+function pointsFor(side, fromX, how) {
+  if (how === 'basket') return 3;
+  if (how === 'dunk') return 2;
+  return Math.abs(fromX - hoopX(side)) >= THREE_D ? 3 : 2;
+}
 const KICKOFF_Y = 286;           // odkud se při výkopu pustí míč (pod velkou obrazovkou)
 
 const PHYS = {
@@ -32,7 +50,7 @@ const PHYS = {
   kickCooldown: 0.1,
   ballR: 24,           // větší míč = lépe se trefuje
   ballGravity: 1300,
-  ballBounce: 0.7,     // odraz od trávníku
+  ballBounce: 0.8,     // odraz od palubovky (basketbalový míč skáče víc)
   wallBounce: 0.78,
   headBounce: 0.55,    // odraz od hlavy
   headMinOut: 130,     // míč se od hlavy vždy odrazí aspoň touto rychlostí
@@ -386,7 +404,7 @@ const BLOCK_TIME = 3;    // jak dlouho hermelín / led blokuje bránu
 const BOOST_TIME = 5;    // VO2max
 const BOOST_MUL = 2;
 const BASKET_REACH = 170; // jak blízko musí být Marsal u míče
-const BASKET_Y = BAR_Y - 64; // výška koše nad bránou
+const BASKET_Y = HOOP_Y;     // trojka letí do obroučky
 const HALF_LEN = 45;      // poločas trvá 45 s (na hodinách 45 minut)
 
 // Fotbalové hodiny: 1 s hry = 1 minuta na hodinách.
