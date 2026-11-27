@@ -40,6 +40,8 @@ function mulberry32(a) {
   };
 }
 // Perspektiva trávníku: x měřené na čáře hráčů posunuté do hloubky y.
+// velikost kreseb hermelínu a ledu (kreslí se velké a zmenší se na obroučku)
+const BLK_W = 120, BLK_H = 228;
 const persp = (x, y) => W / 2 + (x - W / 2) * (1 + (y - GROUND_Y) * 0.0021);
 
 /* ---------------- efekty ---------------- */
@@ -143,7 +145,7 @@ const Effects = {
   },
   grass(x, n) {
     for (let i = 0; i < n; i++) {
-      this.add({ x: x + rand(-10, 10), y: GROUND_Y - 2, vx: rand(-160, 160), vy: rand(-360, -140), g: 1400, life: rand(0.35, 0.6), size: rand(2, 3.5), color: Math.random() < 0.5 ? '#6fcb5a' : '#3f9a3c' });
+      this.add({ x: x + rand(-10, 10), y: GROUND_Y - 2, vx: rand(-140, 140), vy: rand(-260, -100), g: 1400, life: rand(0.25, 0.45), size: rand(1.5, 3), color: Math.random() < 0.5 ? '#f3d2a2' : '#d9a066' });
     }
   },
   dust(x) {
@@ -159,7 +161,7 @@ const Effects = {
     }
   },
   confetti(team, T) {
-    const gx = team === 0 ? W - GOAL_W / 2 : GOAL_W / 2; // branka, do které padl gól
+    const gx = hoopX(1 - team); // koš, do kterého padly body
     const colors = [T.color, T.light, '#ffc93c', '#ffffff'];
     const n = this.reduced ? 40 : 150;
     for (let i = 0; i < n; i++) {
@@ -167,7 +169,7 @@ const Effects = {
       this.add({
         kind: 'conf',
         x: burst ? gx : rand(0, W),
-        y: burst ? BAR_Y + 40 : rand(-160, -10),
+        y: burst ? HOOP_Y + 20 : rand(-160, -10),
         vx: burst ? (team === 0 ? -1 : 1) * rand(150, 520) : rand(-40, 40),
         vy: burst ? rand(-700, -250) : rand(40, 160),
         g: burst ? 900 : 140,
@@ -638,31 +640,47 @@ const Renderer = {
     const X0 = this.view.x0 - 4, X1 = this.view.x1 + 4, XW = X1 - X0;
     const YB = Math.max(H, this.view.y1);
     const g = x.createLinearGradient(0, top, 0, YB);
-    g.addColorStop(0, '#286b2e');
-    g.addColorStop(0.45 * (H - top) / (YB - top), '#3b943c');
-    g.addColorStop(1, '#48a646');
+    g.addColorStop(0, '#8e5a2c');
+    g.addColorStop(0.45 * (H - top) / (YB - top), '#c58447');
+    g.addColorStop(1, '#d99d60');
     x.fillStyle = g;
     x.fillRect(X0, top, XW, YB - top);
-    // posekané pruhy
-    const n = 16, sw = W / n;
-    x.fillStyle = 'rgba(255,255,255,.055)';
-    for (let i = -6 - Math.ceil(-X0 / sw) * 2; i < n + 6 + Math.ceil((X1 - W) / sw) * 2; i += 2) {
-      x.beginPath();
-      x.moveTo(persp(i * sw, top), top);
-      x.lineTo(persp((i + 1) * sw, top), top);
-      x.lineTo(persp((i + 1) * sw, H), H);
-      x.lineTo(persp(i * sw, H), H);
-      x.closePath();
-      x.fill();
-    }
-    // stébla trávy
+    // parkety: řady prken do hloubky, spáry posunuté
     const rng = mulberry32(11);
-    for (let i = 0; i < 2600 * XW / W; i++) {
-      const px = X0 + rng() * XW, py = top + 4 + rng() * (H - top - 4);
-      const k = (py - top) / (H - top);
-      x.strokeStyle = rng() < 0.5 ? `rgba(20,60,20,${0.18 + k * 0.12})` : `rgba(160,230,120,${0.08 + k * 0.1})`;
-      x.lineWidth = 0.8 + k;
-      line(x, px, py, px + (rng() - 0.5) * 2, py - 2 - k * 3);
+    const quad = (xa, xb, ya, yb) => {
+      x.beginPath();
+      x.moveTo(persp(xa, ya), ya);
+      x.lineTo(persp(xb, ya), ya);
+      x.lineTo(persp(xb, yb), yb);
+      x.lineTo(persp(xa, yb), yb);
+      x.closePath();
+    };
+    let y = top + 4, row = 0;
+    while (y < YB) {
+      const h = 5 + (y - top) * 0.075;
+      const len = 150, off = (row * 61) % len;
+      for (let px = -len * 3 - off; px < W + len * 3; px += len) {
+        const v = rng();
+        x.fillStyle = v < 0.5 ? `rgba(255,220,170,${0.04 + v * 0.08})` : `rgba(70,35,10,${0.02 + (v - 0.5) * 0.1})`;
+        quad(px, px + len, y, y + h);
+        x.fill();
+        x.strokeStyle = 'rgba(60,30,8,.22)';
+        x.lineWidth = 0.8;
+        line(x, persp(px, y), y, persp(px, y + h), y + h);
+      }
+      x.strokeStyle = 'rgba(60,30,8,.18)';
+      x.lineWidth = 0.7;
+      line(x, X0, y, X1, y);
+      y += h;
+      row++;
+    }
+    // odlesk světel
+    for (const lx of [W * 0.25, W * 0.75]) {
+      const gl = x.createRadialGradient(lx, 600, 10, lx, 600, 330);
+      gl.addColorStop(0, 'rgba(255,240,215,.22)');
+      gl.addColorStop(1, 'rgba(255,240,215,0)');
+      x.fillStyle = gl;
+      x.fillRect(lx - 340, top, 680, YB - top);
     }
     const sh = x.createLinearGradient(0, top, 0, top + 34);
     sh.addColorStop(0, 'rgba(0,0,0,.34)');
@@ -670,8 +688,15 @@ const Renderer = {
     x.fillStyle = sh;
     x.fillRect(X0, top, XW, 34);
 
+    // vymalované území pod koši
+    for (let side = 0; side < 2; side++) {
+      const s = side === 0 ? 1 : -1, bl = side === 0 ? 18 : W - 18, ft = hoopX(side) + s * 200;
+      x.fillStyle = 'rgba(28,62,140,.62)';
+      quad(Math.min(bl, ft), Math.max(bl, ft), 548, 656);
+      x.fill();
+    }
     // čáry
-    x.strokeStyle = 'rgba(255,255,255,.75)';
+    x.strokeStyle = 'rgba(255,255,255,.85)';
     x.lineWidth = 3;
     x.lineCap = 'round';
     line(x, X0, 520, X1, 520);
@@ -682,18 +707,28 @@ const Renderer = {
     oval(x, W / 2, 602, 5, 2.5);
     x.fill();
     for (let side = 0; side < 2; side++) {
-      const gx = side === 0 ? GOAL_W : W - GOAL_W, s = side === 0 ? 1 : -1;
-      line(x, persp(gx, 520), 520, persp(gx, H), H);
-      const box = (depth, y0, y1) => {
-        x.beginPath();
-        x.moveTo(persp(gx, y0), y0);
-        x.lineTo(persp(gx + s * depth, y0), y0);
-        x.lineTo(persp(gx + s * depth, y1), y1);
-        x.lineTo(persp(gx, y1), y1);
-        x.stroke();
-      };
-      box(190, 538, 676);
-      box(72, 560, 640);
+      const s = side === 0 ? 1 : -1, hx = hoopX(side), bl = side === 0 ? 18 : W - 18, ft = hx + s * 200;
+      line(x, persp(bl, 520), 520, persp(bl, H), H);
+      // vymalované území a šestka
+      x.beginPath();
+      x.moveTo(persp(bl, 548), 548);
+      x.lineTo(persp(ft, 548), 548);
+      x.lineTo(persp(ft, 656), 656);
+      x.lineTo(persp(bl, 656), 656);
+      x.stroke();
+      x.beginPath();
+      x.ellipse(persp(ft, 602), 602, 52, 54, 0, side === 0 ? -Math.PI / 2 : Math.PI / 2, side === 0 ? Math.PI / 2 : Math.PI * 1.5);
+      x.stroke();
+      // trojková čára: oblouk ve vzdálenosti THREE_D od koše
+      x.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const a = -Math.PI / 2 + (Math.PI * i) / 40;
+        const yy = 602 + Math.sin(a) * 80, xx = persp(hx + s * Math.cos(a) * THREE_D, yy);
+        if (i === 0) x.moveTo(persp(bl, yy), yy);
+        x.lineTo(xx, yy);
+      }
+      x.lineTo(persp(bl, 682), 682);
+      x.stroke();
     }
   },
 
@@ -725,9 +760,8 @@ const Renderer = {
   },
 
   drawGoalShadow(x, side) {
-    const x0 = side === 0 ? 0 : W - GOAL_W;
-    x.fillStyle = 'rgba(0,0,0,.28)';
-    oval(x, x0 + GOAL_W / 2, GROUND_Y + 4, GOAL_W * 0.75, 11);
+    x.fillStyle = 'rgba(0,0,0,.3)';
+    oval(x, side === 0 ? 10 : W - 10, GROUND_Y + 4, 62, 10);
     x.fill();
   },
 
@@ -777,8 +811,6 @@ const Renderer = {
       const b = m.ball;
       for (const p of m.players) this.drawShadow(ctx, p.x, p.standY - p.y, 36 * PS);
       this.drawShadow(ctx, b.x, GROUND_Y - b.r - b.y, b.r);
-      const hoop = b.basketT > 0 || b.carryBy >= 0;
-      if (hoop) this.drawHoop(ctx, b, now, false);
       if (g.screen === 'match' && g.state === 'intro') this.drawReferee(ctx, g, b, now);
       for (const p of m.players) if (p.boostT > 0) this.drawBoost(ctx, p, now);
       for (const p of m.players) this.drawPlayer(ctx, p, b, m.teams, now);
@@ -793,10 +825,8 @@ const Renderer = {
       }
       const sp = b.superT > 0 && m.players[b.superBy];
       if (g.state !== 'intro') {
-        if (hoop) this.drawBasketball(ctx, b);
-        else this.drawBall(ctx, b, sp ? superColor(sp.look.id) : null);
+        this.drawBall(ctx, b, sp ? superColor(sp.look.id) : b.basketT > 0 || b.carryBy >= 0 ? '#ff8a1f' : null);
       }
-      if (hoop) this.drawHoop(ctx, b, now, true);
       this.drawGoalFront(ctx, 0);
       this.drawGoalFront(ctx, 1);
       if (g.screen === 'match' && g.state === 'over') this.drawTrophy(ctx, g, now);
@@ -1132,33 +1162,61 @@ const Renderer = {
     n.y = y;
   },
 
+  // Zadní část koše: stojan, deska, držák a zadní půlka obroučky (před hráči a míčem).
   drawNet(ctx, side, now) {
-    const x0 = side === 0 ? 0 : W - GOAL_W, x1 = x0 + GOAL_W;
-    const top = BAR_Y + BAR_T, bot = GROUND_Y;
-    const n = this.nets[side], age = (now - n.t) / 1000;
-    const A = n.amp * Math.exp(-age * 2.6);
-    ctx.fillStyle = 'rgba(6,12,24,.42)';
-    ctx.fillRect(x0, top, GOAL_W, bot - top);
-    const back = side === 0 ? -1 : 1;
-    const off = (px, py) => {
-      if (A < 0.05) return 0;
-      const f = Math.exp(-((py - n.y) ** 2) / 4500) * Math.exp(-(((side === 0 ? px - x0 : x1 - px)) ** 2) / 9000);
-      return Math.sin(age * 24 - Math.abs(py - n.y) * 0.07) * A * f;
-    };
-    ctx.strokeStyle = 'rgba(235,242,250,.42)';
-    ctx.lineWidth = 1.1;
+    const s = side === 0 ? 1 : -1, X = (v) => (side === 0 ? v : W - v), hx = hoopX(side);
+    // stojan: polstrovaný sloup a podstavec
+    const pad = '#21355e', padHi = '#3a5590';
+    ctx.fillStyle = pad;
+    rrect(ctx, Math.min(X(-40), X(40)), GROUND_Y - 30, 80, 34, 8);
+    ctx.fill();
+    ctx.fillStyle = padHi;
+    ctx.fillRect(Math.min(X(-36), X(36)), GROUND_Y - 28, 72, 4);
+    ctx.fillStyle = pad;
+    ctx.fillRect(Math.min(X(8), X(30)), BOARD_TOP + 40, 22, GROUND_Y - 30 - (BOARD_TOP + 40));
+    ctx.fillStyle = padHi;
+    ctx.fillRect(Math.min(X(10), X(14)), BOARD_TOP + 40, 4, GROUND_Y - 30 - (BOARD_TOP + 40));
+    // rameno k desce
+    ctx.fillStyle = '#8c95a5';
+    ctx.fillRect(Math.min(X(18), X(BOARD_X)), BOARD_TOP + 44, BOARD_X - 18, 8);
+    // deska (z boku) s průhledným sklem natočeným do hřiště
+    const bx = X(BOARD_X + BOARD_T / 2);
+    ctx.fillStyle = 'rgba(225,238,255,.30)';
     ctx.beginPath();
-    for (let gx = x0 + 6; gx < x1; gx += 11) {
-      ctx.moveTo(gx, top);
-      for (let gy = top + 8; gy <= bot; gy += 8) ctx.lineTo(gx + off(gx, gy) * back, gy + off(gx, gy) * 0.3);
-    }
-    for (let gy = top + 6; gy < bot; gy += 11) {
-      ctx.moveTo(x0, gy);
-      for (let gx = x0 + 8; gx <= x1; gx += 8) ctx.lineTo(gx + off(gx, gy) * back, gy + off(gx, gy) * 0.3);
-    }
+    ctx.moveTo(bx, BOARD_TOP);
+    ctx.lineTo(bx + s * 22, BOARD_TOP + 12);
+    ctx.lineTo(bx + s * 22, BOARD_BOT - 8);
+    ctx.lineTo(bx, BOARD_BOT);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.75)';
+    ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = '#c3ccd8';
-    ctx.fillRect(side === 0 ? 1 : W - 7, BAR_Y, 6, bot - BAR_Y);
+    ctx.strokeStyle = '#ff5a1f';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(bx + s * 4, BOARD_BOT - 64);
+    ctx.lineTo(bx + s * 18, BOARD_BOT - 58);
+    ctx.lineTo(bx + s * 18, BOARD_BOT - 18);
+    ctx.lineTo(bx + s * 4, BOARD_BOT - 22);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = '#f4f6f9';
+    ctx.strokeStyle = '#1b2232';
+    ctx.lineWidth = 2;
+    rrect(ctx, X(BOARD_X + (side === 0 ? 0 : BOARD_T)), BOARD_TOP, BOARD_T, BOARD_BOT - BOARD_TOP, 3);
+    ctx.fill();
+    ctx.stroke();
+    // držák obroučky
+    ctx.strokeStyle = '#8c95a5';
+    ctx.lineWidth = 4;
+    line(ctx, X(BOARD_X + BOARD_T), HOOP_Y + 2, hx - s * RIM_HALF, HOOP_Y + 2);
+    // zadní půlka obroučky
+    ctx.strokeStyle = '#d6461a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(hx, HOOP_Y, RIM_HALF, 8, 0, Math.PI, TAU);
+    ctx.stroke();
   },
 
   drawVignette(ctx) {
@@ -1492,20 +1550,42 @@ const Renderer = {
     ctx.fill();
   },
 
+  // Přední část koše: síťka (rozvlní se po koši) a přední půlka obroučky (přes míč).
   drawGoalFront(ctx, side) {
-    const x0 = side === 0 ? 0 : W - GOAL_W - 3;
-    const fx = side === 0 ? GOAL_W - 3 : W - GOAL_W - 3;
-    ctx.fillStyle = '#f4f6f9';
-    ctx.fillRect(fx, BAR_Y, 6, GROUND_Y - BAR_Y + 3);
-    ctx.fillStyle = 'rgba(0,0,0,.18)';
-    ctx.fillRect(side === 0 ? fx + 4 : fx, BAR_Y, 2, GROUND_Y - BAR_Y + 3);
-    ctx.fillStyle = '#f4f6f9';
-    rrect(ctx, x0, BAR_Y, GOAL_W + 3, BAR_T, 4);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.2)';
-    ctx.fillRect(x0 + 2, BAR_Y + BAR_T - 4, GOAL_W - 1, 3);
-    ctx.fillStyle = 'rgba(255,255,255,.9)';
-    ctx.fillRect(x0 + 2, BAR_Y + 2, GOAL_W - 1, 2);
+    const hx = hoopX(side), now = performance.now();
+    const n = this.nets[side], age = (now - n.t) / 1000;
+    const A = n.amp * Math.exp(-age * 3);
+    const sway = (k) => (A < 0.05 ? 0 : Math.sin(age * 22 + k * 1.7) * A * 0.5 * k);
+    const pull = A < 0.05 ? 0 : Math.max(0, Math.sin(age * 9)) * A * 0.9; // míč stáhne síťku dolů
+    const depth = 56 + pull;
+    ctx.strokeStyle = 'rgba(255,255,255,.7)';
+    ctx.lineWidth = 1.6;
+    const N = 8;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, xt = hx - RIM_HALF + u * 2 * RIM_HALF;
+      const xb = hx + (xt - hx) * 0.55;
+      const xm = hx + (xt - hx) * 0.78;
+      ctx.beginPath();
+      ctx.moveTo(xt, HOOP_Y + 3);
+      ctx.quadraticCurveTo(xm + sway(0.6), HOOP_Y + depth * 0.5, xb + sway(1), HOOP_Y + depth);
+      ctx.stroke();
+    }
+    for (let j = 1; j <= 3; j++) {
+      const k = j / 3.3, yy = HOOP_Y + 3 + depth * k, w = RIM_HALF * (1 - 0.45 * k);
+      ctx.beginPath();
+      ctx.ellipse(hx + sway(k), yy, w, 4, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ff6a26';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(hx, HOOP_Y, RIM_HALF, 8, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,220,180,.8)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(hx, HOOP_Y - 1, RIM_HALF - 1, 7, 0, 0.3, Math.PI - 0.3);
+    ctx.stroke();
   },
 
   /* ---- hráč ---- */
@@ -1857,14 +1937,21 @@ const Renderer = {
       if (left <= 0) continue;
       const age = BLOCK_TIME - left;
       const outK = left < 0.25 ? left / 0.25 : 1;
+      // kresba je pro velkou branku, na obroučku se zmenší
+      const k = m.blockKind[t] === 'ice' ? 0.5 : 0.46;
+      ctx.save();
+      ctx.translate(hoopX(t), HOOP_Y + 8);
+      ctx.scale(k, k);
+      ctx.translate(-(t === 0 ? BLK_W * 0.5 : W - BLK_W * 0.5), -GROUND_Y);
       if (m.blockKind[t] === 'ice') this.drawIce(ctx, t, age, outK, now);
       else this.drawCheese(ctx, t, age, outK, now);
+      ctx.restore();
     }
   },
 
   drawCheese(ctx, t, age, outK, now) {
     const R = 112;
-    const cx = t === 0 ? GOAL_W * 0.5 + 4 : W - GOAL_W * 0.5 - 4;
+    const cx = t === 0 ? BLK_W * 0.5 + 4 : W - BLK_W * 0.5 - 4;
     const fall = clamp(age / 0.5, 0, 1);
     const cy = GROUND_Y - R + 2 - (1 - easeOutBounce(fall)) * 520;
     const s = t === 0 ? 1 : -1; // hrana sýra je vidět na straně od hřiště
@@ -1969,7 +2056,7 @@ const Renderer = {
   },
 
   drawIce(ctx, t, age, outK, now) {
-    const gx0 = t === 0 ? 0 : W - GOAL_W, cx = t === 0 ? GOAL_W * 0.5 : W - GOAL_W * 0.5;
+    const gx0 = t === 0 ? 0 : W - BLK_W, cx = t === 0 ? BLK_W * 0.5 : W - BLK_W * 0.5;
     const s = t === 0 ? 1 : -1;
     const grow = easeOutBack(clamp(age / 0.35, 0, 1));
     ctx.save();
@@ -1991,8 +2078,8 @@ const Renderer = {
     ];
     for (let i = 0; i < shards.length; i++) {
       const [u, hk, wk] = shards[i];
-      const bx = t === 0 ? gx0 + u * GOAL_W : W - u * GOAL_W;
-      const h = GOAL_H * hk, w = GOAL_W * wk * 1.4;
+      const bx = t === 0 ? gx0 + u * BLK_W : W - u * BLK_W;
+      const h = BLK_H * hk, w = BLK_W * wk * 1.4;
       const lean = (i % 2 ? 1 : -1) * 6 + s * (u - 0.5) * 14;
       ctx.beginPath();
       ctx.moveTo(bx - w / 2, GROUND_Y);
@@ -2016,22 +2103,12 @@ const Renderer = {
       line(ctx, bx - w * 0.12 + lean * 0.3, GROUND_Y - h * 0.62, bx + lean * 0.85, GROUND_Y - h * 0.93);
     }
     ctx.restore();
-    // rampouchy na břevnu a třpyt
+    // třpyt
     ctx.save();
     ctx.globalAlpha = outK * clamp(age / 0.4, 0, 1);
-    ctx.fillStyle = 'rgba(210,245,255,.95)';
-    for (let i = 0; i < 7; i++) {
-      const x = gx0 + 8 + i * ((GOAL_W - 10) / 6), l = 10 + ((i * 37) % 17);
-      ctx.beginPath();
-      ctx.moveTo(x - 4, BAR_Y + BAR_T);
-      ctx.lineTo(x, BAR_Y + BAR_T + l);
-      ctx.lineTo(x + 4, BAR_Y + BAR_T);
-      ctx.closePath();
-      ctx.fill();
-    }
     for (let i = 0; i < 6; i++) {
       const k = (now * 0.002 + i * 0.37) % 1;
-      const x = gx0 + ((i * 53) % GOAL_W), y = GROUND_Y - 30 - ((i * 71) % 170);
+      const x = gx0 + ((i * 53) % BLK_W), y = GROUND_Y - 30 - ((i * 71) % 170);
       ctx.fillStyle = `rgba(255,255,255,${Math.sin(k * Math.PI)})`;
       star(ctx, x, y, 7 * Math.sin(k * Math.PI) + 1, 2);
       ctx.fill();
@@ -3814,65 +3891,6 @@ const Renderer = {
     ctx.restore();
   },
 
-  // Koš nad bránou soupeře (zadní část před míčem, přední po něm).
-  drawHoop(ctx, b, now, front) {
-    const side = b.basketSide;
-    if (side !== 0 && side !== 1) return;
-    const s = side === 0 ? 1 : -1;
-    const hx = side === 0 ? GOAL_W * 0.5 : W - GOAL_W * 0.5, hy = BASKET_Y;
-    const age = b.carryBy >= 0 ? 0 : 4 - b.basketT;
-    const k = easeOutBack(clamp((age + 0.15) / 0.35, 0, 1));
-    ctx.save();
-    ctx.translate(hx, BAR_Y);
-    ctx.scale(1, k);
-    ctx.translate(-hx, -BAR_Y);
-    const ring = '#ff5a1f';
-    if (!front) {
-      // sloup na střeše brány a deska
-      const bx = hx - s * 46;
-      ctx.fillStyle = '#9aa3b2';
-      ctx.fillRect(bx - 3, hy - 20, 6, BAR_Y - hy + 20);
-      ctx.fillStyle = 'rgba(240,246,255,.92)';
-      ctx.strokeStyle = '#1b2232';
-      ctx.lineWidth = 3;
-      rrect(ctx, bx - 5, hy - 74, 10, 82, 3);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = ring;
-      ctx.fillRect(bx - 5, hy - 40, 10, 24);
-      // držák a zadní polovina obroučky
-      ctx.strokeStyle = '#8c95a5';
-      ctx.lineWidth = 4;
-      line(ctx, bx, hy, hx - s * 32, hy);
-      ctx.strokeStyle = ring;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(hx, hy, 33, 7, 0, Math.PI, TAU);
-      ctx.stroke();
-    } else {
-      // síťka a přední polovina obroučky
-      ctx.strokeStyle = 'rgba(255,255,255,.85)';
-      ctx.lineWidth = 1.6;
-      const sw = Math.sin(now * 0.02) * (b.swished ? 3 : 0);
-      for (let i = -3; i <= 3; i++) {
-        const x0 = hx + i * 10, x1 = hx + i * 6 + sw;
-        line(ctx, x0, hy + 2, x1, hy + 40);
-      }
-      for (let j = 1; j <= 3; j++) {
-        const yy = hy + j * 11, w = 33 - j * 4;
-        ctx.beginPath();
-        ctx.ellipse(hx + sw * j / 3, yy, w, 4, 0, 0, Math.PI);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = ring;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.ellipse(hx, hy, 33, 7, 0, 0, Math.PI);
-      ctx.stroke();
-    }
-    ctx.restore();
-  },
-
   /* ---- rozhodčí ---- */
 
   // V úvodu stojí rozhodčí uprostřed hřiště, píská a pak odběhne.
@@ -3998,40 +4016,7 @@ const Renderer = {
       }
     }
 
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.fillStyle = '#f7f8fa';
-    circle(ctx, 0, 0, b.r);
-    ctx.fill();
-    ctx.save();
-    circle(ctx, 0, 0, b.r);
-    ctx.clip();
-    ctx.rotate(b.rot);
-    ctx.scale(b.r / 17, b.r / 17); // vzor je nakreslený pro poloměr 17
-    ctx.fillStyle = '#1c2230';
-    pentagon(ctx, 0, 0, 6.3, -Math.PI / 2);
-    for (let k = 0; k < 5; k++) {
-      const a = (k * TAU) / 5 + Math.PI / 2;
-      pentagon(ctx, Math.cos(a) * 15.5, Math.sin(a) * 15.5, 6.2, a);
-    }
-    ctx.strokeStyle = 'rgba(28,34,48,.55)';
-    ctx.lineWidth = 1.2;
-    for (let k = 0; k < 5; k++) {
-      const a = (k * TAU) / 5 - Math.PI / 2;
-      line(ctx, Math.cos(a) * 6.3, Math.sin(a) * 6.3, Math.cos(a) * 11, Math.sin(a) * 11);
-    }
-    ctx.restore();
-    const g = ctx.createRadialGradient(-b.r * 0.35, -b.r * 0.4, 1, 0, 0, b.r);
-    g.addColorStop(0, 'rgba(255,255,255,.65)');
-    g.addColorStop(0.45, 'rgba(255,255,255,0)');
-    g.addColorStop(1, 'rgba(0,0,0,.3)');
-    ctx.fillStyle = g;
-    circle(ctx, 0, 0, b.r);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.45)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.restore();
+    this.drawBasketball(ctx, b);
   },
 
   /* ---- výsledková tabule a hlášky ---- */

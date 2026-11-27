@@ -837,7 +837,7 @@ const Game = {
         if (m) {
           for (let side = 0; side < 2; side++) {
             const T = m.teams[side], cols = [T.color, T.light, '#ffe14d', '#ffffff'];
-            const x0 = side === 0 ? GOAL_W + 60 : W - GOAL_W - 60;
+            const x0 = side === 0 ? hoopX(0) + 120 : hoopX(1) - 120;
             Effects.pyro(x0, cols);
             Effects.pyro(side === 0 ? 470 : W - 470, cols);
           }
@@ -878,7 +878,7 @@ const Game = {
         } else if (kind === 'penguin') {
           Effects.puff(p.x, p.y);
           Effects.snow(p.x, p.y, 26);
-          Effects.snow(p.team === 0 ? GOAL_W / 2 : W - GOAL_W / 2, BAR_Y + 80, 40);
+          Effects.snow(hoopX(p.team), HOOP_Y, 40);
           if (live) {
             Sound.freeze();
             Effects.pop('SKIPER!', p.x, p.y - 110, '#53d2ff', 38);
@@ -940,14 +940,14 @@ const Game = {
         Effects.spark(a[0], a[1]);
         if (live) {
           Sound.swish();
-          Effects.pop('TROJKA!', a[0] + (a[2] === 0 ? 170 : -170), BAR_Y + 70, '#ff8a1f', 40);
+          Effects.pop('TROJKA!', a[0] + (a[2] === 0 ? 170 : -170), HOOP_Y - 50, '#ff8a1f', 40);
         }
         break;
       case 'unbasket':
         Effects.puff(a[0], a[1]);
         break;
       case 'blockhit': {
-        const x = a[0] === 0 ? GOAL_W : W - GOAL_W;
+        const x = hoopX(a[0]);
         if (a[2]) Effects.snow(x, a[1], 10);
         else Effects.puff(x, a[1]);
         if (live) {
@@ -977,14 +977,14 @@ const Game = {
         break;
       }
       case 'unblock': {
-        const x = a[0] === 0 ? GOAL_W / 2 : W - GOAL_W / 2;
+        const x = hoopX(a[0]);
         if (a[1]) {
-          Effects.snow(x, BAR_Y + 100, 30);
+          Effects.snow(x, HOOP_Y, 30);
           if (m) for (const p of m.players) if (p.power === 'penguin' && p.team === a[0]) Effects.puff(p.x, p.y);
           if (live) Sound.crack();
         } else {
-          Effects.puff(x, BAR_Y + 100);
-          Effects.rings.push({ x, y: BAR_Y + 110, t: 0, dur: 0.35, r0: 30, r1: 140, rgb: '255,246,220' });
+          Effects.puff(x, HOOP_Y);
+          Effects.rings.push({ x, y: HOOP_Y, t: 0, dur: 0.35, r0: 20, r1: 90, rgb: '255,246,220' });
           if (live) Sound.whoosh();
         }
         break;
@@ -1687,7 +1687,8 @@ const Game = {
     if (!force && b.vx * dir < 260) return;
     this.addStat(p, ST_SHOT);
     const pred = predictBall(b, 1.8);
-    const on = pred.some((q) => q.y > BAR_Y + BAR_T && (dir > 0 ? q.x > W - GOAL_W + b.r : q.x < GOAL_W - b.r));
+    const hx = hoopX(p.team === 0 ? 1 : 0);
+    const on = pred.some((q) => Math.abs(q.x - hx) < RIM_HALF + 6 && Math.abs(q.y - HOOP_Y) < 30);
     if (on || force) this.addStat(p, ST_ON);
   },
 
