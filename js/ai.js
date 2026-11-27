@@ -86,8 +86,8 @@ class AIBrain {
     const p = this.p, b = m.ball, L = this.L, dir = p.dir, R = p.R, br = b.r;
     const speed = PHYS.moveSpeed * p.speedMul;
     const pred = predictBall(b, 1.3);
-    const ownLine = p.team === 0 ? GOAL_W : W - GOAL_W;
-    const toOwnGoal = -b.vx * dir; // > 0 když míč letí k mé brance
+    const ownLine = hoopX(p.team), oppHoop = hoopX(1 - p.team);
+    const toOwnGoal = -b.vx * dir; // > 0 když míč letí k mému koši
 
     // 1) Kde míč nejdřív stihnu (a je dost nízko, abych na něj dosáhl).
     let ix = pred[pred.length - 1].x;
@@ -123,7 +123,8 @@ class AIBrain {
     const myReach = reachCost(p, b);
     const kickoffScrum = m.playT < 2 && Math.abs(b.x - W / 2) < 120 && myReach < oppReach + 120;
     if (this.disciplined && (oppReach + 90 < myReach || kickoffScrum)) {
-      tx = ownLine + dir * clamp((b.x - ownLine) * dir * 0.3, 50, 200);
+      // pod svůj koš, kousek před obroučku (odtud se dá vyskočit na blok)
+      tx = ownLine + dir * clamp((b.x - ownLine) * dir * 0.3, 110, 260);
       jump = false;
     }
 
@@ -136,8 +137,8 @@ class AIBrain {
       const engage = mine <= best || (this.role === 'defender' && danger);
       if (!engage) {
         jump = false;
-        if (this.role === 'defender') tx = ownLine + dir * (110 + clamp((b.x - ownLine) * dir * 0.2, 0, 170));
-        else tx = clamp(b.x + dir * 230, GOAL_W + R + 20, W - GOAL_W - R - 20);
+        if (this.role === 'defender') tx = ownLine + dir * (130 + clamp((b.x - ownLine) * dir * 0.2, 0, 170));
+        else tx = clamp(b.x + dir * 230, HOOP_X + R + 40, W - HOOP_X - R - 40);
       }
     }
 
@@ -186,16 +187,24 @@ class AIBrain {
       }
     }
 
-    // 8) Kop: míč je (nebo za okamžik bude) v dosahu kopačky.
-    const zx = p.x + dir * (R + 4), zy = p.y + R + p.F - 24 * PS;
-    const inZone = (q) => (q.x - p.x) * dir > 0 && Math.hypot(q.x - zx, q.y - zy) < 46 * PS;
-    if ((inZone(b) || inZone(predAt(pred, 0.06))) && Math.random() < L.kick) kick = true;
+    // 8) Hod: míč je (nebo za okamžik bude) v dosahu rukou.
+    const D = (oppHoop - p.x) * dir; // jak daleko je koš soupeře před námi
+    const inZone = m.inHandZone(p, b) || m.inHandZone(p, predAt(pred, 0.06));
+    if (inZone) {
+      if (!p.onGround && Math.abs(oppHoop - p.x) < 110 && p.y - p.R < HOOP_Y + 40) kick = true; // smeč
+      else if (p.onGround && D > -20 && D < 150 && Math.random() < L.jump) jump = true; // výskok ke smeči
+      else if (D > 640 && !opps.some((q) => Math.abs(q.x - p.x) < 280 && q.stunT <= 0)) {
+        // daleko od koše a nikdo nebrání: míč vést tělem dopředu, hodit až blíž
+        tx = b.x + dir * 30;
+      } else if (Math.random() < L.kick) kick = true;
+    }
+    // pod soupeřovým košem s míčem v rukou: smeč ve výskoku
+    if (!kick && !p.onGround && inZone && Math.abs(oppHoop - p.x) < 110) kick = true;
 
     // superschopnost, když je nabitá
-    const oppGoal = p.team === 0 ? W - GOAL_W : GOAL_W;
     if (p.superCharge >= 1) {
       if (p.power === 'shot') {
-        if (kick && Math.abs(oppGoal - p.x) < 760 && Math.random() < L.kick) {
+        if (kick && D > 150 && D < 700 && Math.random() < L.kick) {
           this.out.super = true;
           kick = false;
         }
@@ -219,9 +228,13 @@ class AIBrain {
         // zrychlení, když je míč daleko nebo jde o závod
         if (Math.abs(b.x - p.x) > 320 && Math.random() < L.kick) this.out.super = true;
       } else {
-        // hermelín / led: míč letí na naši bránu a je blízko
-        const dist = (b.x - ownLine) * dir;
-        if (dist < 300 && toOwnGoal > 150 && m.blocks[p.team] <= 0 && Math.random() < L.kick) this.out.super = true;
+        // hermelín / led: míč brzy spadne do našeho koše
+        let danger = false;
+        for (let i = 0; i < pred.length && i < 50; i++) {
+          const q = pred[i];
+          if (Math.abs(q.x - ownLine) < RIM_HALF + 20 && Math.abs(q.y - HOOP_Y) < 50) { danger = true; break; }
+        }
+        if (danger && b.vy > 0 && m.blocks[p.team] <= 0 && Math.random() < L.kick) this.out.super = true;
       }
     }
 

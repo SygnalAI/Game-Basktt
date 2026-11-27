@@ -191,3 +191,34 @@ test('Superhod bez soupeře může dát koš', () => {
   const r = shotRate(700, 20, 'super');
   assert.ok(r >= 0.4, `úspěšnost ${r}`);
 });
+
+test('hermelín zavře vlastní koš', () => {
+  const g = loadGame();
+  const m = makeMatch(g, { players: [{ char: 'nelcis', team: 0, ctrl: 'p1' }, { char: 'toma', team: 1, ctrl: 'idle' }] });
+  m.players[0].place(300);
+  m.players[1].place(900);
+  m.ball.held = false;
+  m.players[0].superCharge = 1;
+  press(g, 'super');
+  simulate(g, m, 0.05);
+  assert.ok(m.blocks[0] > 0, 'koš není zablokovaný');
+  dropBall(g, m, { side: 0, toucher: m.players[1] });
+  simulate(g, m, 1.5, 'freeze');
+  assert.deepEqual([...m.score], [0, 0]);
+});
+
+test('Trojka (Marsal) dá 3 body', () => {
+  const g = loadGame();
+  const ev = [];
+  const m = makeMatch(g, { players: [{ char: 'marsal', team: 0, ctrl: 'p1' }, { char: 'toma', team: 1, ctrl: 'idle' }], onEvent: (k, a) => ev.push([k, a]) });
+  const p = m.players[0];
+  p.place(640);
+  m.players[1].place(150);
+  m.ball.held = false;
+  ballInHands(m, p);
+  p.superCharge = 1;
+  press(g, 'super');
+  simulate(g, m, 4, 'play', () => m.score[0] === 0);
+  assert.deepEqual([...m.score], [3, 0]);
+  assert.equal(ev.find(([k]) => k === 'goal')[1].how, 'basket');
+});
