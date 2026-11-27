@@ -192,8 +192,8 @@ class AIBrain {
     const inZone = m.inHandZone(p, b) || m.inHandZone(p, predAt(pred, 0.06));
     if (inZone) {
       if (!p.onGround && Math.abs(oppHoop - p.x) < 110 && p.y - p.R < HOOP_Y + 40) kick = true; // smeč
-      else if (p.onGround && D > -20 && D < 150 && Math.random() < L.jump) jump = true; // výskok ke smeči
-      else if (D > 640 && !opps.some((q) => Math.abs(q.x - p.x) < 280 && q.stunT <= 0)) {
+      else if (p.onGround && D > -20 && D < 150 && b.y < p.y + p.R * 0.5 && Math.random() < L.jump) jump = true; // výskok ke smeči (jen míč ve výšce rukou)
+      else if (D > 640 && b.stale < 2.5 && !opps.some((q) => Math.abs(q.x - p.x) < 280 && q.stunT <= 0)) {
         // daleko od koše a nikdo nebrání: míč vést tělem dopředu, hodit až blíž
         tx = b.x + dir * 30;
       } else if (Math.random() < L.kick) kick = true;

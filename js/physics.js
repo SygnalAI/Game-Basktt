@@ -879,11 +879,8 @@ class Match {
     }
     // 1) kop – kopačka ve švihu
     if (p.kickT >= 0 && !p.kickHit && p.kickT / PHYS.kickDur <= PHYS.kickWindow) {
-      const s = p.kickS();
-      const f = p.footAt(s, this._f);
-      const dx = b.x - f.x, dy = b.y - f.y, rr = PHYS.footR + PHYS.kickReach + b.r;
-      // shovívavý zásah: kopačka, nebo míč kousek před hráčem (od brady k trávníku)
-      if (dx * dx + dy * dy < rr * rr || this.inHandZone(p, b)) {
+      // hod jen z rukou (noha už míč nehází)
+      if (this.inHandZone(p, b)) {
         this.doKick(p);
         touch = true;
       }
@@ -989,10 +986,12 @@ class Match {
     p.shootT = 0.35;
   }
 
-  // Míč je v dosahu rukou: od palubovky až kousek nad hlavu, před hráčem (i těsně za ním).
+  // Míč je v dosahu rukou: před hráčem (ne pod ním), od palubovky až kousek nad hlavu.
+  // Ve výskoku jen do výšky pasu – míč pod nohama se chytit nedá.
   inHandZone(p, b) {
     const fx = (b.x - p.x) * p.dir;
-    return fx > -p.R * 0.5 && fx < p.R + 62 * PS && b.y > p.y - p.R * 1.6 && b.y < GROUND_Y;
+    const low = p.onGround ? GROUND_Y : p.y + p.R + p.F * 0.45;
+    return fx > p.R * 0.35 && fx < p.R + 62 * PS && b.y > p.y - p.R * 1.6 && b.y < low;
   }
 
   // Míč je kousek před hráčem a blíží se (hod má smysl chvilku počkat).

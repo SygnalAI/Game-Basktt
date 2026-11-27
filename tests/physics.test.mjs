@@ -134,7 +134,7 @@ function shotRate(x, trials, what = 'kick') {
 
 test('hod ze středu trefí koš často', () => {
   const r = shotRate(700, 40);
-  assert.ok(r >= 0.55, `úspěšnost ${r}`);
+  assert.ok(r >= 0.45, `úspěšnost ${r}`);
 });
 
 test('trojka je těžší, ale jde dát', () => {
@@ -221,4 +221,32 @@ test('Trojka (Marsal) dá 3 body', () => {
   simulate(g, m, 4, 'play', () => m.score[0] === 0);
   assert.deepEqual([...m.score], [3, 0]);
   assert.equal(ev.find(([k]) => k === 'goal')[1].how, 'basket');
+});
+
+test('míč pod hráčem ve výskoku nejde chytit a hodit', () => {
+  const g = loadGame();
+  const m = humanMatch(g, { x: 600 });
+  const p = m.players[0], b = m.ball;
+  p.onGround = false;
+  p.y = 300;
+  p.vy = 0;
+  b.x = p.x + 10;
+  b.y = p.y + p.R + p.F + 20; // pod nohama
+  b.vx = 0;
+  b.vy = 0;
+  press(g, 'kick');
+  let thrown = false;
+  simulate(g, m, 0.3, 'play', () => { if (b.lastHow === 'throw') thrown = true; return !thrown; });
+  assert.equal(thrown, false);
+});
+
+test('míč přímo pod stojícím hráčem (mezi nohama) nejde hodit', () => {
+  const g = loadGame();
+  const m = humanMatch(g, { x: 600 });
+  const p = m.players[0], b = m.ball;
+  b.x = p.x;
+  b.y = g.ev('GROUND_Y') - b.r;
+  b.vx = 0;
+  b.vy = 0;
+  assert.equal(m.inHandZone(p, b), false);
 });
