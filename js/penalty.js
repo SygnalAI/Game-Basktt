@@ -1,9 +1,9 @@
 'use strict';
 /*
- * Penalty pohledem jako ve FIFĚ: kamera za střelcem, před ním brána v perspektivě
- * s brankářem. Scéna se kreslí v souřadnicích obrazovky (1280 × 720, viditelná
- * část podle Renderer.view). Poloha v bráně: u = -1 levá tyč … 1 pravá tyč,
- * v = 0 zem … 1 břevno.
+ * Trestné hody pohledem za střelcem: před ním koš s deskou v perspektivě.
+ * Scéna se kreslí v souřadnicích obrazovky (1280 × 720, viditelná část podle
+ * Renderer.view). Zaměřovač: u = -1 … 1 vodorovně (0 = střed obroučky),
+ * v = 0 … 1 svisle (0,5 = výška obroučky).
  */
 
 const PS3 = {
@@ -16,6 +16,30 @@ const PS3 = {
   flight: 0.62,    // jak dlouho letí míč k bráně (s)
 };
 const KEEPER_KIT = { color: '#a3e635', dark: '#4d7c0f', light: '#ecfccb', num: '#1f2a10' };
+// Koš při trestném hodu (na obrazovce).
+const FT = {
+  rimY: 262,     // výška obroučky
+  rimR: 64,      // poloměr obroučky (vodorovně)
+  rimH: 15,      // poloměr obroučky (svisle, perspektiva)
+  boardTop: 118, // deska
+  boardBot: 292,
+  boardHW: 150,
+  halfW: 110,    // zaměřovač: u = 1 je tolik px od středu
+  height: 130,   //             v = 0 … 1 je tolik px na výšku
+  flight: 0.9,   // jak dlouho letí míč ke koši (s)
+  wobble: 3,     // chvění zaměřovače (násobek penaltového)
+};
+// Výsledek trestného hodu podle místa, kam míč doletí: 'in' koš, 'rim' obroučka, 'miss' vedle.
+function ftResult(u, v) {
+  const dx = Math.abs(u * FT.halfW), dy = Math.abs((v - 0.5) * FT.height);
+  if (dx <= 40 && dy <= 24) return 'in';
+  if (dx <= 70 && dy <= 46) return 'rim';
+  return 'miss';
+}
+// Bod zaměřovače na obrazovce.
+function ftPt(cx, u, v) {
+  return { x: cx + u * FT.halfW, y: FT.rimY - (v - 0.5) * FT.height };
+}
 
 const PenScene = {
   bg: null,
@@ -104,150 +128,101 @@ const PenScene = {
       x.font = `24px ${FONT_D}`;
       x.fillText(a.t, bx + bw / 2, by + bh / 2 + 2);
     }
-    // trávník s pruhy v perspektivě
+    // palubovka v perspektivě
     const gTop = by + bh;
-    const grass = x.createLinearGradient(0, gTop, 0, view.y1);
-    grass.addColorStop(0, '#2c8c46');
-    grass.addColorStop(1, '#3fae55');
-    x.fillStyle = grass;
+    const wood = x.createLinearGradient(0, gTop, 0, view.y1);
+    wood.addColorStop(0, '#9c6633');
+    wood.addColorStop(1, '#d99d60');
+    x.fillStyle = wood;
     x.fillRect(L, gTop, R - L, view.y1 - gTop);
-    x.fillStyle = 'rgba(0,0,0,.07)';
-    let yy = gTop, band = 10;
+    let yy = gTop, band = 6;
     for (let i = 0; yy < view.y1; i++) {
-      const hgt = band;
-      if (i % 2) x.fillRect(L, yy, R - L, hgt);
-      yy += hgt;
-      band *= 1.32;
+      x.fillStyle = i % 2 ? 'rgba(70,35,10,.08)' : 'rgba(255,220,170,.05)';
+      x.fillRect(L, yy, R - L, band);
+      x.fillStyle = 'rgba(60,30,8,.2)';
+      x.fillRect(L, yy, R - L, 1);
+      yy += band;
+      band *= 1.18;
     }
-    // čáry: branková čára, malé vápno, velké vápno, značka penalty
+    // vymalované území, čára trestného hodu
     const pers = (px, py) => cx + (px - cx) * (1 + (py - PS3.goalY) * 0.0042);
-    x.strokeStyle = 'rgba(255,255,255,.85)';
-    x.lineWidth = 3;
-    const line2 = (x0, y0, x1, y1) => {
-      x.beginPath();
-      x.moveTo(x0, y0);
-      x.lineTo(x1, y1);
-      x.stroke();
-    };
-    line2(L, PS3.goalY, R, PS3.goalY);
-    const box = (hw, depth) => {
-      const y1 = PS3.goalY + depth;
-      x.beginPath();
-      x.moveTo(cx - hw, PS3.goalY);
-      x.lineTo(pers(cx - hw, y1), y1);
-      x.lineTo(pers(cx + hw, y1), y1);
-      x.lineTo(cx + hw, PS3.goalY);
-      x.stroke();
-    };
-    box(PS3.halfW + 95, 58);
-    box(PS3.halfW + 330, 250);
-    x.fillStyle = '#ffffff';
+    const ftY = PS3.spotY + 30;
+    x.fillStyle = 'rgba(28,62,140,.6)';
     x.beginPath();
-    x.ellipse(cx, PS3.spotY + 14, 9, 4, 0, 0, TAU);
-    x.fill();
-    // stín brány
-    x.fillStyle = 'rgba(0,0,0,.22)';
-    x.beginPath();
-    x.moveTo(cx - PS3.halfW, PS3.goalY);
-    x.lineTo(cx + PS3.halfW, PS3.goalY);
-    x.lineTo(cx + PS3.halfW * PS3.back, PS3.goalY - 22);
-    x.lineTo(cx - PS3.halfW * PS3.back, PS3.goalY - 22);
+    x.moveTo(cx - 180, PS3.goalY);
+    x.lineTo(cx + 180, PS3.goalY);
+    x.lineTo(pers(cx + 180, ftY), ftY);
+    x.lineTo(pers(cx - 180, ftY), ftY);
     x.closePath();
     x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.85)';
+    x.lineWidth = 3;
+    x.stroke();
+    x.beginPath();
+    x.moveTo(L, PS3.goalY);
+    x.lineTo(R, PS3.goalY);
+    x.stroke();
   },
 
-  /* ---- brána ---- */
+  /* ---- koš ---- */
 
-  drawNet(ctx, cx, ripple, now) {
-    // zadní stěna a boky sítě (za brankářem)
-    const fl = (u, v) => this.goalPt(cx, u, v), bk = (u, v) => this.backPt(cx, u, v);
-    const bulge = (u, v) => {
-      if (!ripple) return { x: 0, y: 0 };
-      const d = Math.hypot(u - ripple.u, (v - ripple.v) * 1.5);
-      const a = Math.max(0, 1 - d / 0.7) * ripple.amp * Math.cos(ripple.t * 18) * Math.exp(-ripple.t * 3);
-      return { x: (cx + u * PS3.halfW - cx) * -0.04 * a, y: -6 * a };
-    };
-    ctx.save();
-    ctx.fillStyle = 'rgba(255,255,255,.06)';
-    const b00 = bk(-1, 0), b10 = bk(1, 0), b11 = bk(1, 1), b01 = bk(-1, 1);
-    ctx.beginPath();
-    ctx.moveTo(b00.x, b00.y);
-    ctx.lineTo(b10.x, b10.y);
-    ctx.lineTo(b11.x, b11.y);
-    ctx.lineTo(b01.x, b01.y);
-    ctx.closePath();
+  // Stojan, deska a zadní půlka obroučky (za míčem).
+  drawHoopBack(ctx, cx) {
+    // sloup a rameno
+    ctx.fillStyle = '#21355e';
+    ctx.fillRect(cx - 16, FT.boardBot - 10, 32, PS3.goalY - FT.boardBot + 10);
+    ctx.fillStyle = '#3a5590';
+    ctx.fillRect(cx - 12, FT.boardBot - 10, 6, PS3.goalY - FT.boardBot + 10);
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    oval(ctx, cx, PS3.goalY + 2, 70, 9);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.42)';
-    ctx.lineWidth = 1.2;
-    // svislé a vodorovné provázky zadní sítě
-    for (let i = 0; i <= 20; i++) {
-      const u = -1 + i / 10;
-      ctx.beginPath();
-      for (let j = 0; j <= 8; j++) {
-        const v = j / 8, p = bk(u, v), o = bulge(u, v);
-        if (j) ctx.lineTo(p.x + o.x, p.y + o.y);
-        else ctx.moveTo(p.x + o.x, p.y + o.y);
-      }
-      ctx.stroke();
-    }
-    for (let j = 0; j <= 8; j++) {
-      const v = j / 8;
-      ctx.beginPath();
-      for (let i = 0; i <= 20; i++) {
-        const u = -1 + i / 10, p = bk(u, v), o = bulge(u, v);
-        if (i) ctx.lineTo(p.x + o.x, p.y + o.y);
-        else ctx.moveTo(p.x + o.x, p.y + o.y);
-      }
-      ctx.stroke();
-    }
-    // boční a horní síť
-    for (let j = 0; j <= 6; j++) {
-      const t = j / 6;
-      for (const u of [-1, 1]) {
-        const a = fl(u, t), b = bk(u, t);
-        line(ctx, a.x, a.y, b.x, b.y);
-      }
-      const a = fl(-1 + t * 2, 1), b = bk(-1 + t * 2, 1);
-      line(ctx, a.x, a.y, b.x, b.y);
-    }
-    // zadní tyče
-    ctx.strokeStyle = 'rgba(220,226,236,.8)';
-    ctx.lineWidth = 3;
-    line(ctx, b00.x, b00.y, b01.x, b01.y);
-    line(ctx, b10.x, b10.y, b11.x, b11.y);
-    line(ctx, b01.x, b01.y, b11.x, b11.y);
-    ctx.restore();
+    // deska
+    ctx.fillStyle = 'rgba(230,240,255,.88)';
+    ctx.strokeStyle = '#1b2232';
+    ctx.lineWidth = 4;
+    rrect(ctx, cx - FT.boardHW, FT.boardTop, FT.boardHW * 2, FT.boardBot - FT.boardTop, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#ff5a1f';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(cx - 52, FT.rimY - 70, 104, 76);
+    // držák
+    ctx.fillStyle = '#8c95a5';
+    ctx.fillRect(cx - 10, FT.rimY - 6, 20, 14);
+    ctx.strokeStyle = '#c2461a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.ellipse(cx, FT.rimY, FT.rimR, FT.rimH, 0, Math.PI, TAU);
+    ctx.stroke();
   },
 
-  drawFrame(ctx, cx) {
-    const a = this.goalPt(cx, -1, 0), b = this.goalPt(cx, -1, 1), c = this.goalPt(cx, 1, 1), d = this.goalPt(cx, 1, 0);
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,.35)';
-    ctx.lineWidth = 15;
+  // Síťka a přední půlka obroučky (před míčem, který propadá košem).
+  drawHoopFront(ctx, cx, ripple) {
+    const A = ripple ? ripple.amp * Math.exp(-ripple.t * 3) : 0;
+    const pull = ripple ? Math.max(0, Math.sin(ripple.t * 9)) * A * 12 : 0;
+    const depth = 92 + pull;
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.lineWidth = 2.2;
+    const N = 10;
+    for (let i = 0; i <= N; i++) {
+      const a = Math.PI * (i / N), xt = cx - Math.cos(a) * FT.rimR, yt = FT.rimY + Math.sin(a) * FT.rimH;
+      const xb = cx + (xt - cx) * 0.55 + (ripple ? Math.sin(ripple.t * 20 + i) * A * 3 : 0);
+      ctx.beginPath();
+      ctx.moveTo(xt, yt);
+      ctx.quadraticCurveTo(cx + (xt - cx) * 0.8, FT.rimY + depth * 0.5, xb, FT.rimY + depth);
+      ctx.stroke();
+    }
+    for (let j = 1; j <= 3; j++) {
+      const k = j / 3.3;
+      ctx.beginPath();
+      ctx.ellipse(cx, FT.rimY + depth * k, FT.rimR * (1 - 0.45 * k), FT.rimH * (1 - 0.3 * k), 0, 0, Math.PI);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ff6a26';
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(a.x + 3, a.y);
-    ctx.lineTo(b.x + 3, b.y + 3);
-    ctx.lineTo(c.x + 3, c.y + 3);
-    ctx.lineTo(d.x + 3, d.y);
+    ctx.ellipse(cx, FT.rimY, FT.rimR, FT.rimH, 0, 0, Math.PI);
     ctx.stroke();
-    ctx.strokeStyle = '#f4f6f9';
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.lineTo(c.x, c.y);
-    ctx.lineTo(d.x, d.y);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.95)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(a.x - 3, a.y);
-    ctx.lineTo(b.x - 3, b.y - 3);
-    ctx.lineTo(c.x - 3, c.y - 3);
-    ctx.stroke();
-    ctx.restore();
   },
 
   /* ---- míč ---- */
@@ -255,64 +230,33 @@ const PenScene = {
   drawBall(ctx, x, y, r, rot, alpha = 1) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(x, y);
-    ctx.fillStyle = '#f7f8fa';
-    circle(ctx, 0, 0, r);
-    ctx.fill();
-    ctx.save();
-    circle(ctx, 0, 0, r);
-    ctx.clip();
-    ctx.rotate(rot);
-    ctx.scale(r / 17, r / 17);
-    ctx.fillStyle = '#1c2230';
-    pentagon(ctx, 0, 0, 6.3, -Math.PI / 2);
-    for (let k = 0; k < 5; k++) {
-      const a = (k * TAU) / 5 + Math.PI / 2;
-      pentagon(ctx, Math.cos(a) * 15.5, Math.sin(a) * 15.5, 6.2, a);
-    }
-    ctx.restore();
-    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, 1, 0, 0, r);
-    g.addColorStop(0, 'rgba(255,255,255,.6)');
-    g.addColorStop(0.5, 'rgba(255,255,255,0)');
-    g.addColorStop(1, 'rgba(0,0,0,.3)');
-    ctx.fillStyle = g;
-    circle(ctx, 0, 0, r);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,.45)';
-    ctx.lineWidth = Math.max(1, r * 0.08);
-    ctx.stroke();
+    Renderer.drawBasketball(ctx, { x, y, r, rot });
     ctx.restore();
   },
 
-  // Kde je míč v čase ft (od kopu) – podle výsledku.
+  // Kde je míč v čase ft (od hodu) – podle výsledku.
   ballAt(P, cx, ft) {
-    const spot = { x: cx + 6, y: PS3.spotY, r: 18 };
-    if (ft === null || ft < 0) return spot;
-    const E = this.goalPt(cx, P.su, P.sv);
-    const FL = PS3.flight;
+    const sx = cx - 10, sy = PS3.spotY - 18;
+    const hold = { x: sx + 4, y: sy - 86, r: 21, a: 1 };
+    if (ft === null || ft < 0) return hold;
+    const E = ftPt(cx, P.su, P.sv);
+    const FL = FT.flight;
     const k = Math.min(1, ft / FL);
-    const e = 1 - Math.pow(1 - k, 1.6);
-    const arc = Math.sin(Math.PI * k) * (30 + P.sv * 50);
-    const at = { x: lerp(spot.x, E.x, e), y: lerp(spot.y, E.y, e) - arc, r: lerp(18, 8.5, e), a: 1 };
+    const at = { x: lerp(hold.x, E.x, k), y: lerp(hold.y, E.y, k) - Math.sin(Math.PI * k) * 190, r: lerp(21, 12, k), a: 1 };
     if (ft <= FL || !P.res) return at;
     const t = ft - FL;
     if (P.res === 'goal') {
-      const B = this.backPt(cx, P.su, Math.max(0, P.sv - 0.05));
-      const kk = Math.min(1, t / 0.18);
-      const fall = Math.max(0, t - 0.18);
-      const yGround = this.backPt(cx, P.su, 0).y - 7;
-      return { x: lerp(E.x, B.x, kk), y: Math.min(yGround, lerp(E.y, B.y, kk) + 900 * fall * fall), r: 7.5, a: 1 };
+      // propadne košem a síťkou
+      return { x: lerp(E.x, cx, Math.min(1, t / 0.2)), y: E.y + 260 * t + 500 * t * t, r: 12, a: Math.max(0, 1 - Math.max(0, t - 0.45) * 3) };
     }
-    if (P.res === 'save' || P.res === 'post') {
-      // odražený míč letí zpátky a do strany
-      const side = P.res === 'post' ? -Math.sign(P.su || 1) * 0.6 : (P.su - P.kx) >= 0 ? 1 : -1;
-      const up = P.res === 'post' ? -0.2 : P.sv > 0.5 ? 0.6 : 0.25;
-      const dx = side * 380 * t, dy = -up * 260 * t + 700 * t * t;
-      return { x: E.x + dx, y: Math.min(PS3.goalY + 60 + t * 160, E.y + dy), r: 8.5 + t * 9, a: Math.max(0, 1 - t * 0.9) };
+    if (P.res === 'post') {
+      // odrazí se od obroučky do strany
+      const side = Math.sign(P.su) || 1;
+      return { x: E.x + side * 260 * t, y: Math.min(PS3.goalY + 40, E.y - 300 * t + 900 * t * t), r: 12 + t * 6, a: Math.max(0, 1 - t * 0.8) };
     }
-    // vedle: pokračuje dál za bránu
+    // vedle: letí dál
     const k2 = 1 + t / FL;
-    return { x: lerp(spot.x, E.x, k2), y: lerp(spot.y, E.y, k2) - (P.sv > 0.95 ? t * 140 : 0), r: Math.max(3, lerp(18, 8.5, k2)), a: Math.max(0, 1 - t * 2) };
+    return { x: lerp(hold.x, E.x, k2), y: lerp(hold.y, E.y, k2) + 400 * t * t, r: Math.max(6, lerp(21, 12, k2)), a: Math.max(0, 1 - t * 1.6) };
   },
 
   /* ---- postavy zepředu a zezadu ---- */
@@ -534,7 +478,7 @@ const PenScene = {
     ctx.stroke();
     // ruce
     for (const s of [-1, 1]) {
-      const a = kick > 0 ? 0.9 + swing * 0.5 : 0.25;
+      const a = o.throw !== undefined ? lerp(2.75, 2.2, o.throw) : kick > 0 ? 0.9 + swing * 0.5 : 0.25;
       this.limb(ctx, s * 22, 33, s * (22 + Math.sin(a) * 24), 33 + Math.cos(a) * 24, 8, L.skin);
       this.limb(ctx, s * 22, 33, s * (22 + Math.sin(a) * 9), 33 + Math.cos(a) * 9, 9, T.color);
     }
@@ -614,70 +558,40 @@ const PenScene = {
 
   draw(ctx, g, now) {
     const m = g.match, P = g.pen, v = Renderer.view, cx = (v.x0 + v.x1) / 2;
-    const sh = m.players[P.shooter], kp = m.players[P.keeper];
-    if (!sh || !kp) return;
+    const sh = m.players[P.shooter];
+    if (!sh) return;
     this.buildBg(v, m.teams, Math.min(2, Renderer.scale));
     ctx.drawImage(this.bg, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0);
     const ft = P.ft;
-    // síť (za brankářem)
-    const ripple = P.res === 'goal' && ft > PS3.flight ? { u: P.su, v: P.sv, t: ft - PS3.flight, amp: 1.4 } : null;
-    this.drawNet(ctx, cx, ripple, now);
+    this.drawHoopBack(ctx, cx);
     const ball = this.ballAt(P, cx, ft);
-    const behind = P.res === 'goal' && ft > PS3.flight + 0.05;
-    const rot = (ft || 0) * 14;
-    if (behind) this.drawBall(ctx, ball.x, ball.y, ball.r, rot, ball.a);
-    // brankář
-    const kd = clamp(P.kd || 0, 0, 1), e = easeOutQuad(kd);
-    const kx = lerp(0, P.kx || 0, e), ky = lerp(0.36, P.ky || 0.36, e);
-    const kpPt = this.goalPt(cx, kx, ky);
-    const ks = 1.12;
-    const baseY = PS3.goalY - 86 * ks; // hlava, když stojí
-    const bodyY = lerp(baseY, kpPt.y - 30 * ks, e);
-    const hop = Math.abs(Math.sin(now * 0.008)) * 3 * (1 - kd);
-    // stín
-    ctx.fillStyle = 'rgba(0,0,0,.25)';
-    oval(ctx, kpPt.x, PS3.goalY + 2, 34 * (1 - kd * 0.4), 7);
-    ctx.fill();
-    ctx.save();
-    ctx.translate(kpPt.x, bodyY - hop + 40 * ks);
-    ctx.rotate((P.kx || 0) * 1.15 * e);
-    ctx.translate(0, -40 * ks);
-    ctx.scale(ks, ks);
-    const kMood = P.res === 'save' && ft > PS3.flight ? 1 : P.res === 'goal' && ft > PS3.flight + 0.3 ? -1 : 0;
-    this.drawFront(ctx, kp.look, KEEPER_KIT, { arms: kd > 0 ? 1 : 0.3, spread: kd > 0 ? 0.6 : 0.4, mood: kMood, open: kd > 0 && kd < 1, tense: P.phase === 'aim', look: clamp((ball.x - kpPt.x) / 200, -1, 1) });
-    ctx.restore();
-    // brána (přední rám) a míč před ní
-    this.drawFrame(ctx, cx);
-    if (!behind) {
-      // stín míče
-      ctx.fillStyle = 'rgba(0,0,0,.25)';
-      const gy = ft === null || ft < 0 ? PS3.spotY + 16 : lerp(PS3.spotY + 16, PS3.goalY + 2, Math.min(1, (ft || 0) / PS3.flight));
-      oval(ctx, ball.x, gy, ball.r * 0.9, ball.r * 0.3);
-      ctx.fill();
-      this.drawBall(ctx, ball.x, ball.y, ball.r, rot, ball.a);
-    }
-    // střelec zezadu (před míčem, blíž kameře)
-    const kickT = ft === null ? -1 : ft;
-    const kick = kickT >= -0.05 && kickT < 0.3 ? clamp((kickT + 0.05) / 0.35, 0, 1) : 0;
-    const runup = P.phase === 'aim' ? 0 : clamp(((ft || 0) + 0.2) / 0.2, 0, 1);
-    const ss = 1.42;
-    const sx = cx - 96 + runup * 46, sy = PS3.spotY - 18 - runup * 10;
+    const rot = (ft || 0) * 9;
+    // míč, který propadá košem, je mezi zadní a přední obroučkou
+    const inside = P.res === 'goal' && ft > FT.flight;
+    if (inside) this.drawBall(ctx, ball.x, ball.y, ball.r, rot, ball.a);
+    const ripple = inside ? { t: ft - FT.flight, amp: 1.4 } : null;
+    this.drawHoopFront(ctx, cx, ripple);
+    // střelec zezadu, nad hlavou drží míč
+    const thr = ft === null || ft < 0 ? 0 : clamp(ft / 0.25, 0, 1);
+    const ss = 1.42, sx = cx - 10, sy = PS3.spotY - 18;
     ctx.fillStyle = 'rgba(0,0,0,.25)';
     oval(ctx, sx, sy + 86 * ss * 0.98, 40 * ss, 9 * ss);
     ctx.fill();
     ctx.save();
     ctx.translate(sx, sy);
     ctx.scale(ss, ss);
-    this.drawBack(ctx, sh.look, m.teams[sh.team], { kick });
+    this.drawBack(ctx, sh.look, m.teams[sh.team], { kick: 0, throw: thr });
     ctx.restore();
+    if (!inside) this.drawBall(ctx, ball.x, ball.y, ball.r, rot, ball.a);
     // zaměřovač (jen pro střelce na tomto zařízení)
     if (P.phase === 'aim' && g.myPlayer && m.players.indexOf(g.myPlayer()) === P.shooter && typeof P.ax === 'number') {
-      const w = penWobble(P.aimT || 0);
+      const w = ftWobble(P.aimT || 0);
       const au = P.ax + w.u, av = P.ay + w.v;
-      const pt = this.goalPt(cx, au, av);
-      const out = Math.abs(au) > 1 || av > 1;
+      const pt = ftPt(cx, au, av);
+      const res = ftResult(au, av);
+      const col = res === 'in' ? '#5fe36b' : res === 'rim' ? '#ffd23f' : '#ff5a4f';
       ctx.save();
-      ctx.strokeStyle = out ? '#ff5a4f' : '#ffd23f';
+      ctx.strokeStyle = col;
       ctx.lineWidth = 4;
       circle(ctx, pt.x, pt.y, 16 + Math.sin(now * 0.02) * 1.5);
       ctx.stroke();
@@ -686,7 +600,7 @@ const PenScene = {
       line(ctx, pt.x + 9, pt.y, pt.x + 26, pt.y);
       line(ctx, pt.x, pt.y - 26, pt.x, pt.y - 9);
       line(ctx, pt.x, pt.y + 9, pt.x, pt.y + 26);
-      ctx.fillStyle = out ? '#ff5a4f' : '#ffd23f';
+      ctx.fillStyle = col;
       circle(ctx, pt.x, pt.y, 4);
       ctx.fill();
       // odpočet
@@ -706,3 +620,8 @@ function penWobble(t) {
   return { u: (Math.sin(t * 2.3) * 0.05 + Math.sin(t * 3.9 + 1) * 0.035) * k, v: (Math.cos(t * 2.7) * 0.045 + Math.sin(t * 4.3) * 0.02) * k };
 }
 const PEN_AIM_TIME = 6; // po tolika sekundách se vystřelí samo
+// Chvění zaměřovače při trestném hodu (větší než u penalty, trefit střed není jistota).
+function ftWobble(t) {
+  const w = penWobble(t);
+  return { u: w.u * FT.wobble, v: w.v * FT.wobble };
+}

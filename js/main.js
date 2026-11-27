@@ -978,7 +978,7 @@ const Game = {
           }
         } else if (live) {
           Sound.ooh();
-          if (a[0] === 1) Effects.pop('CHYTIL!', right ? W - 260 : 260, BAR_Y - 20, '#53d2ff', 40);
+
         }
         break;
       }
@@ -1181,7 +1181,7 @@ const Game = {
     this.stateT = 0;
     this.rec = [];
     Effects.clear();
-    this.showMsg('PENALTY', 'Remíza – rozhodne penaltový rozstřel', 2.2, '#ffc93c', 110);
+    this.showMsg('TRESTNÉ HODY', 'Remíza – rozhodnou trestné hody', 2.2, '#ffc93c', 110);
     this.fx('whistle', 'long');
     this.penSetup();
     this.pen.phase = 'intro';
@@ -1198,7 +1198,7 @@ const Game = {
     const kp = keepers.find((p) => p.isHuman) || keepers.find((p) => p.role === 'defender') || keepers[0];
     Object.assign(P, {
       shooter: m.players.indexOf(sh), keeper: m.players.indexOf(kp), phase: 'aim', t: 0, ft: null,
-      ax: 0, ay: 0.45, aimT: 0, su: 0, sv: 0, kx: 0, ky: 0.36, kd: 0, kc: false, res: '', plan: null,
+      ax: rand(-0.9, 0.9), ay: rand(0.1, 0.9), aimT: 0, su: 0, sv: 0, kx: 0, ky: 0.36, kd: 0, kc: false, res: '', plan: null,
       cpuAt: rand(1.3, 2.5),
     });
   },
@@ -1255,7 +1255,6 @@ const Game = {
         P.ay = clamp(P.ay - my * 1.15 * dt, 0, 1.3);
       }
       // brankář může skočit i dřív (tipne si)
-      if (kpIn) this.penKeeperFromInput(kpIn);
       let shoot = false, u = 0, v = 0;
       if (!sh.brain && shIn) {
         if (shIn.kick || shIn.super || P.aimT > PEN_AIM_TIME) {
@@ -1264,27 +1263,26 @@ const Game = {
             u = shIn.au;
             v = shIn.av;
           } else {
-            const w = penWobble(P.aimT);
+            const w = ftWobble(P.aimT);
             u = P.ax + w.u;
             v = P.ay + w.v;
           }
         }
       } else if (sh.brain && P.t > P.cpuAt) {
         shoot = true;
+        // počítač: úspěšnost podle obtížnosti, jinak obroučka nebo vedle
         const level = this.setup.level || 'medium';
-        const miss = { easy: 0.15, medium: 0.09, hard: 0.05 }[level] || 0.09;
-        if (Math.random() < miss) {
-          if (Math.random() < 0.5) {
-            u = (Math.random() < 0.5 ? -1 : 1) * rand(1.03, 1.2);
-            v = rand(0.1, 0.8);
-          } else {
-            u = rand(-0.9, 0.9);
-            v = rand(1.03, 1.2);
-          }
+        const make = { easy: 0.6, medium: 0.72, hard: 0.82 }[level] || 0.72;
+        const sgn = Math.random() < 0.5 ? -1 : 1;
+        if (Math.random() < make) {
+          u = rand(-0.3, 0.3);
+          v = rand(0.36, 0.64);
+        } else if (Math.random() < 0.7) {
+          u = sgn * rand(0.42, 0.6);
+          v = rand(0.4, 0.6);
         } else {
-          // spíš do rohů, občas doprostřed
-          u = Math.random() < 0.8 ? (Math.random() < 0.5 ? -1 : 1) * rand(0.38, 0.92) : rand(-0.3, 0.3);
-          v = rand(0.06, 0.9);
+          u = sgn * rand(0.7, 1.1);
+          v = rand(0.1, 1.1);
         }
       }
       if (shoot) this.penShoot(u, v);
@@ -1292,10 +1290,9 @@ const Game = {
     }
     if (P.phase === 'flight') {
       P.ft += dt;
-      if (kpIn) this.penKeeperFromInput(kpIn);
       if (kp.brain && P.plan && !P.kc && P.ft >= P.plan.at) this.penCommit(P.plan.kx, P.plan.ky);
-      if (!P.res && P.ft >= PS3.flight) this.penResolve();
-      if (P.res && P.ft > PS3.flight + 1.9) {
+      if (!P.res && P.ft >= FT.flight) this.penResolve();
+      if (P.res && P.ft > FT.flight + 1.9) {
         if (this.penDecided()) {
           this.finish();
           return;
@@ -1313,43 +1310,25 @@ const Game = {
     P.phase = 'flight';
     P.t = 0;
     P.ft = 0;
-    this.fx('kick', W / 2, PS3.spotY, 1, 1.2);
-    // brankář počítače: tipne si stranu a výšku
-    if (kp.brain && !P.kc) {
-      const level = this.setup.level || 'medium';
-      const read = { easy: 0.12, medium: 0.22, hard: 0.34 }[level] || 0.22;
-      const side = Math.random() < read ? Math.sign(Math.abs(u) < 0.3 ? 0 : u) : [-1, 0, 1][Math.floor(Math.random() * 3)];
-      const high = Math.random() < 0.6 ? v > 0.5 : Math.random() < 0.5;
-      P.plan = { kx: side * 0.72, ky: side === 0 ? (high ? 0.78 : 0.36) : high ? 0.7 : 0.2, at: rand(0.08, 0.22) };
-    }
+    this.fx('whoosh');
   },
 
-  // Míč doletěl do roviny brány: gól, chycení, tyčka nebo vedle.
+  // Míč doletěl ke koši: koš, obroučka nebo vedle (interně 'goal' / 'post' / 'miss').
   penResolve() {
-    const m = this.match, P = this.pen, sh = m.players[P.shooter], kp = m.players[P.keeper];
-    const u = P.su, v = P.sv, team = sh.team;
-    const e = easeOutQuad(P.kd);
-    const kx = lerp(0, P.kx, e), ky = lerp(0.36, P.ky, e);
-    let res;
-    if (Math.abs(u) > 1.07 || v > 1.07) res = 'miss';
-    else if (Math.abs(u) > 0.97 || v > 0.97) res = Math.random() < 0.5 ? 'post' : 'miss';
-    else {
-      const d = Math.hypot(u - kx, (v - ky) * 0.85);
-      const reach = P.kc ? 0.16 + 0.12 * e : 0.22;
-      res = d < reach ? 'save' : 'goal';
-    }
+    const m = this.match, P = this.pen, sh = m.players[P.shooter];
+    const team = sh.team;
+    const r = ftResult(P.su, P.sv);
+    const res = r === 'in' ? 'goal' : r === 'rim' ? 'post' : 'miss';
     P.res = res;
     P.kx = P.kc ? P.kx : 0;
     P.kicks[team].push(res === 'goal');
     if (res === 'goal') m.pens[team]++;
     const T = m.teams[team];
     if (res === 'goal') {
-      this.showMsg('GÓL!', `Penaltu proměnil${sh.look.girl ? 'a' : ''} ${sh.look.name}`, 1.7, T.color, 130);
+      this.showMsg('KOŠ!', `Trestný hod proměnil${sh.look.girl ? 'a' : ''} ${sh.look.name}`, 1.7, T.color, 130);
       this.shout('goal', team);
-    } else if (res === 'save') {
-      this.showMsg('CHYTIL!', `${kp.look.name} penaltu chytil${kp.look.girl ? 'a' : ''}`, 1.7, m.teams[kp.team].color, 120);
     } else {
-      this.showMsg(res === 'post' ? 'TYČKA!' : 'VEDLE!', `${sh.look.name} penaltu neproměnil${sh.look.girl ? 'a' : ''}`, 1.7, '#f3f6ef', 120);
+      this.showMsg(res === 'post' ? 'OBROUČKA!' : 'VEDLE!', `${sh.look.name} trestný hod neproměnil${sh.look.girl ? 'a' : ''}`, 1.7, '#f3f6ef', 120);
     }
     this.fx('penres', res === 'goal' ? 0 : res === 'save' ? 1 : 2, team);
   },
@@ -2402,7 +2381,7 @@ const Game = {
         const my = typeof it.my === 'number' ? it.my : 0;
         P.ax = clamp(P.ax + mx * 1.45 * dt, -1.3, 1.3);
         P.ay = clamp(P.ay - my * 1.15 * dt, 0, 1.3);
-        const w = penWobble(P.aimT);
+        const w = ftWobble(P.aimT);
         aim = { u: P.ax + w.u, v: P.ay + w.v };
       }
       if (P.ft !== null) P.ft += dt; // plynulý let míče mezi snímky
