@@ -2,7 +2,7 @@
 /*
  * Ovládání jednoho hráče na zařízení.
  * Klávesnice: A/D nebo šipky běh, W/↑ skok, mezerník/S/↓ střela, E/Shift superstřela.
- * Dotyk: joystick (do stran běh, nahoru skok), tlačítka Střela a Super.
+ * Dotyk: joystick (do stran běh, nahoru skok), tlačítka Hod a Super.
  */
 
 const KEYMAP = {
@@ -87,7 +87,7 @@ const STICK_JUMP = 0.58; // páčka nahoru = skok
 
 /*
  * Dotykové ovládání: plovoucí joystick (kde se palec dotkne, tam se objeví)
- * a tlačítka Střela a Super. Strany lze prohodit (Touch.swap).
+ * a tlačítka Hod a Super. Strany lze prohodit (Touch.swap).
  */
 const Touch = {
   root: null,
@@ -145,7 +145,7 @@ const Touch = {
     };
     this._charge = this._color = this._power = null;
     this.superEl = addBtn('super', 'Super');
-    addBtn('kick', 'Střela');
+    addBtn('kick', 'Hod');
     this.restStick();
     Input.clear();
   },
@@ -205,7 +205,7 @@ const Touch = {
     const kick = this.btns.find((b) => b.act === 'kick');
     if (kick) {
       const lbl = kick.el.querySelector('.lbl');
-      if (lbl) lbl.textContent = role === 'keep' ? 'Skok' : 'Střela';
+      if (lbl) lbl.textContent = 'Hod';
     }
     this.reset();
   },

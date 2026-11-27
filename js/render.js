@@ -373,10 +373,10 @@ function drawSpeech(ctx, text, x, y, color, size, tail) {
 
 const ADS = [
   { t: 'BASKET67', bg: '#0d1526', fg: '#ffc93c' },
-  { t: 'KOPAČKY BLESK', bg: '#2f80ff', fg: '#ffffff' },
-  { t: 'LIMO HLAVIČKA', bg: '#ffc93c', fg: '#0d1526' },
+  { t: 'TENISKY BLESK', bg: '#2f80ff', fg: '#ffffff' },
+  { t: 'LIMO SMEČ', bg: '#ffc93c', fg: '#0d1526' },
   { t: 'PEKÁRNA U MÍČE', bg: '#e8458f', fg: '#ffffff' },
-  { t: 'GÓL TV', bg: '#19a974', fg: '#ffffff' },
+  { t: 'KOŠ TV', bg: '#19a974', fg: '#ffffff' },
   { t: 'NELCIS & MAJDA', bg: '#9e1f5c', fg: '#ffd1e6' },
   { t: 'MARSAL & DURCADO', bg: '#1a4fb0', fg: '#cfe1ff' },
   { t: 'TÓMA & PELI', bg: '#0d7040', fg: '#c9ffe2' },
@@ -962,7 +962,7 @@ const Renderer = {
       if (sp) this.drawFigure(ctx, sp.look, T, x + 46, y + 58, 0.62, 1, 1, { x: x + 300, y: y + 20 });
       ctx.font = `48px ${FONT_D}`;
       ctx.fillStyle = '#ffffff';
-      ctx.fillText('GÓL!', cx + 34, cy + 2);
+      ctx.fillText(g.goalPts === 3 ? 'TROJKA!' : 'KOŠ!', cx + 34, cy + 2);
     } else if (st === 'intro' && g.stateT < 1.15) {
       // úvod: zápas přinášejí sponzoři
       ctx.fillStyle = '#0b1220';
@@ -1076,7 +1076,7 @@ const Renderer = {
         ctx.fillRect(bx, y, bw, h);
         ctx.fillStyle = on ? '#ffffff' : T.light;
         ctx.font = `30px ${FONT_D}`;
-        ctx.fillText('GÓÓÓL', bx + bw / 2, y + h / 2 + 2);
+        ctx.fillText('KOŠ!', bx + bw / 2, y + h / 2 + 2);
       } else {
         const tt = now + i * 140;
         const idx = Math.floor(tt / cycle), t = tt % cycle;
@@ -1434,7 +1434,7 @@ const Renderer = {
       ctx.fill();
     }
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('ZÁZNAM GÓLU', 64, 38);
+    ctx.fillText('ZÁZNAM KOŠE', 64, 38);
     ctx.fillStyle = 'rgba(255,255,255,.6)';
     ctx.font = `800 22px ${FONT_U}`;
     ctx.fillText('ZPOMALENĚ', 36, v.y1 - v.y0 - 37);
@@ -3843,8 +3843,7 @@ const Renderer = {
     const idx = me ? m.players.indexOf(me) : -1;
     let tip = '';
     const touch = typeof Touch !== 'undefined' && Touch.enabled;
-    if (idx === P.shooter && P.phase === 'aim') tip = touch ? 'Joystickem miř, STŘELA = kop' : 'Miř šipkami nebo WASD, mezerník = kop';
-    else if (idx === P.keeper && (P.phase === 'aim' || (P.phase === 'flight' && !P.res))) tip = touch ? 'Chytáš! Joystickem skoč do strany (nahoru = vysoko), SKOK = vysoko doprostřed' : 'Chytáš! A/D do strany, W vysoko, S nízko';
+    if (idx === P.shooter && P.phase === 'aim') tip = touch ? 'Joystickem miř na obroučku, HOD = hod' : 'Miř šipkami nebo WASD na obroučku, mezerník = hod';
     if (tip) {
       ctx.font = `800 20px ${FONT_U}`;
       const tw = ctx.measureText(tip).width + 30, ty = 136;

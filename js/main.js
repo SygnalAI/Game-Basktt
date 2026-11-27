@@ -782,6 +782,7 @@ const Game = {
         break;
       case 'goal':
         this.goalTeam = a[0];
+        this.goalPts = a[3] || 2;
         this.scorerIdx = a[1] === undefined ? -1 : a[1];
         if (live && !a[2]) this.stat(a[1], 'goals', a[3] || 2); // body hráče
         if (m) Effects.confetti(a[0], m.teams[a[0]]);
@@ -1129,6 +1130,7 @@ const Game = {
     const title = d.how === 'dunk' ? 'SMEČ!' : pts === 3 ? 'TROJKA!' : 'KOŠ!';
     this.showMsg(title, sub ? `+${pts} · ${sub}` : `+${pts}`, 2.5, this.match.teams[d.team].color, 150);
     this.scorePop[d.team] = performance.now();
+    this.goalPts = pts;
     this.fx('goal', d.team, d.scorerIdx, d.own ? 1 : 0, pts);
   },
 
@@ -1504,7 +1506,7 @@ const Game = {
           this.rec = [];
           this.state = 'kickoff';
           this.stateT = 0;
-          this.showMsg('NOVÝ VÝKOP', '', 1, '#f3f6ef', 80);
+          this.showMsg('NOVÝ ROZSKOK', '', 1, '#f3f6ef', 80);
         }
         const nearGoal = Math.min(m.ball.x, W - m.ball.x) < 260;
         Sound.crowdLevel(nearGoal ? 0.1 : 0.05);
@@ -1586,7 +1588,7 @@ const Game = {
     // penalty: jen potřebné ovládání, na straně bez brány
     if (this.state === 'shootout' && this.pen && me) {
       const idx = this.match.players.indexOf(me);
-      const role = idx === this.pen.shooter ? 'shoot' : idx === this.pen.keeper ? 'keep' : 'watch';
+      const role = idx === this.pen.shooter ? 'shoot' : 'watch'; // při trestných hodech nikdo nechytá
       Touch.setPen(role, this.pen.turn === 0);
     } else {
       Touch.setPen(null);
@@ -2712,8 +2714,8 @@ const UI = {
     $('pf-place').textContent = prof.place ? `#${prof.place} v žebříčku` : '';
     this.setEmblem($('pf-emblem'), r.rank);
     const stats = [
-      ['Zápasy', prof.played], ['Výhry', prof.wins], ['Góly', prof.goals],
-      ['Superstřely', prof.supers], ['Vyhrané turnaje', prof.cups], ['Nejdelší série', prof.bestStreak],
+      ['Zápasy', prof.played], ['Výhry', prof.wins], ['Body', prof.goals],
+      ['Superschopnosti', prof.supers], ['Vyhrané turnaje', prof.cups], ['Nejdelší série', prof.bestStreak],
     ];
     const box = $('pf-stats');
     box.textContent = '';
@@ -2901,9 +2903,9 @@ const UI = {
       $('res-mvp-name').style.color = T.light;
       const pl = (n, one, few, many) => `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
       const bits = [];
-      if (mvp.goals) bits.push(pl(mvp.goals, 'gól', 'góly', 'gólů'));
+      if (mvp.goals) bits.push(pl(mvp.goals, 'bod', 'body', 'bodů'));
       if (mvp.knocks) bits.push(`${mvp.knocks} odstřelení`);
-      if (mvp.supers) bits.push(pl(mvp.supers, 'superstřela', 'superstřely', 'superstřel'));
+      if (mvp.supers) bits.push(pl(mvp.supers, 'superschopnost', 'superschopnosti', 'superschopností'));
       $('res-mvp-stats').textContent = bits.length ? bits.join(' · ') : p.look.girl ? 'Bojovala celý zápas' : 'Bojoval celý zápas';
       requestAnimationFrame(() => Renderer.portrait($('res-mvp-pic'), p.look.id, T, 1));
     }
@@ -2958,7 +2960,7 @@ const UI = {
     const inViewer = !!(window.claude && typeof window.claude.use === 'function');
     this.el.help.innerHTML = Touch.enabled
       ? (standalone || inViewer ? '' : 'Tip: v menu prohlížeče dej <b>Přidat na plochu</b> a hra poběží přes celou obrazovku jako aplikace.')
-      : `${k('A')}${k('D')} běh · ${k('W')} skok · ${k('mezerník')} střela · ${k('E')} super · ${k('Esc')} pauza`;
+      : `${k('A')}${k('D')} běh · ${k('W')} skok · ${k('mezerník')} hod · ${k('E')} super · ${k('Esc')} pauza`;
   },
 
   // Strany ovládání: joystick vlevo (výchozí) nebo vpravo.
@@ -3074,7 +3076,7 @@ const UI = {
     const [a, b] = m.score;
     const win = Math.max(0, m.winner());
     const T = m.teams[win];
-    const pens = a === b && m.pens ? ` · na penalty ${m.pens[0]} : ${m.pens[1]}` : '';
+    const pens = a === b && m.pens ? ` · trestné hody ${m.pens[0]} : ${m.pens[1]}` : '';
     // můj tým: kde hraje člověk z tohoto zařízení (když jsou všichni v jednom týmu)
     const mine = Game.mode === 'local' ? ['p1'] : [Game.mode === 'host' ? 'host' : Online.uid];
     const myTeams = new Set(setup.players.filter((sp) => mine.includes(sp.ctrl)).map((sp) => sp.team));
@@ -3089,7 +3091,7 @@ const UI = {
       title = `${verb} ${winnerName}`;
       sub = `${m.teams[0].short} ${a} : ${b} ${m.teams[1].short}${pens}`;
     }
-    this.el.resKicker.textContent = pens ? 'Rozhodly penalty' : 'Konec zápasu';
+    this.el.resKicker.textContent = pens ? 'Rozhodly trestné hody' : 'Konec zápasu';
     this.el.resTitle.textContent = title;
     this.el.resTitle.style.color = T.light;
     this.el.resA.textContent = a;

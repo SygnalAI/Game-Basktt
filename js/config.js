@@ -116,7 +116,7 @@ const ROSTER = [
   { id: 'milan', name: 'Milan', num: 90, skin: '#f1c2a0', hair: 'receding', hairColor: '#c9a66a', hairDark: '#8a6a34', hairLight: '#ecd39c', eyes: '#86a0b4', brow: '#a8895a', lid: 0.24, browW: 3.4, mouth: 'flat', stubble: true, locked: 'milan', kit: { color: '#25282f', dark: '#121419', light: '#ffd23f' } },
 ];
 
-// Superschopnost postavy (zatím superstřela v barvě postavy; schopnosti doladíme).
+// Superschopnost postavy (ostatní mají superhod v barvě postavy).
 // Oslovení (5. pád) do pokřiků fanoušků a předzápasové hlášky postav.
 const VOCATIVE = {
   nelcis: 'Nelcis', majda: 'Majdo', marsal: 'Marsale', durcado: 'Durcado', toma: 'Tómo',
@@ -125,25 +125,25 @@ const VOCATIVE = {
 const QUIPS = {
   nelcis: ['Tohle vyhrajeme levou zadní!', 'Připravte se prohrát!'],
   majda: ['Dneska dám hattrick!', 'Majda je v ráži!'],
-  marsal: ['Moje patka trefí cokoli!', 'Dneska nedostaneme gól!'],
-  durcado: ['Moje hlava je zbraň!', 'Na mě si nepřijdete!'],
+  marsal: ['Moje trojky trefí cokoli!', 'Dneska nedostaneme koš!'],
+  durcado: ['Moje hlava blokuje všechno!', 'Na mě si nepřijdete!'],
   toma: ['Jdeme na ně, kluci!', 'Tóma se nezastaví!'],
   peli: ['Ani neuvidíte míč!', 'Rychlejší jsem jen já!'],
-  bemic: ['Zrzavá bomba je tady!', 'Bémič střílí, Bémič skóruje!'],
+  bemic: ['Zrzavá bomba je tady!', 'Bémič hází, Bémič skóruje!'],
   kiki: ['Kiki nikdy neprohrává!', 'Hlavně se nebojte!'],
   simsa: ['Šimša jde na věc!', 'Tenhle zápas je můj!'],
-  jenda: ['Jenda dává góly!', 'Dneska vás rozstřílíme!'],
+  jenda: ['Jenda dává koše!', 'Dneska vás rozstřílíme!'],
   milan: ['Tohle odpískám po svém!', 'Žlutá? Rovnou červená!'],
   pav: ['Páv je tady, uhněte!', 'Tohle sním i s míčem!'],
   sully: ['Suli to rozhodne!', 'Dneska bez slitování!'],
 };
-const QUIPS_ANY = ['Dneska padne gól za gólem!', 'Na tohle jsem čekal!', 'Pojďte na to!', 'Vy jste ty soupeři? Haha!'];
+const QUIPS_ANY = ['Dneska padne koš za košem!', 'Na tohle jsem čekal!', 'Pojďte na to!', 'Vy jste ty soupeři? Haha!'];
 // Pokřiky z tribun ({V} = oslovení hráče, {T} = jméno dvojice).
 // Fanoušci volají jen tyhle pokřiky (a jména hráčů svého týmu).
 const SHOUTS = {
   crowd: ['KIKI KIKI', 'VIKY VIKY', 'SULI SULI', 'SULI TI DÁ', 'MAGDI MAGDI'],
   knock: 'SLAJZNUL DO BAHNA', // když je někdo omráčený míčem
-  goal: 'GÓL',
+  goal: 'KOŠ',
 };
 
 // Pokřiky fanoušků konkrétních dvojic (index jako v DUO_TEAMS).
@@ -223,8 +223,8 @@ function lookFor(charId, skin) {
 // Úkoly (postup se ukládá v zařízení).
 const TASKS = [
   { id: 'milan', title: 'Odehraj 15 zápasů', goal: 15, reward: 'milan', kind: 'char', char: 'milan', name: 'MILAN VORAČKA', text: 'Rozhodčí jako hráč, schopnost Červená karta.' },
-  { id: 'bikini', title: 'Dej 15 gólů v jednom zápase', goal: 15, reward: 'bikini', kind: 'skin', char: 'kiki', name: 'KIKI V BIKINÁCH', text: 'Plážový skin pro Kiki: plavky a sluneční brýle.' },
-  { id: 'michael', title: 'Dej 30 gólů za Bémiče', goal: 30, reward: 'michael', kind: 'skin', char: 'bemic', name: 'MICHAEL BÉMIČ', text: 'Skin pro Bémiče: holohlavý, tmavá kůže a červený basketbalový dres s číslem 23.' },
+  { id: 'bikini', title: 'Dej 35 bodů v jednom zápase', goal: 35, reward: 'bikini', kind: 'skin', char: 'kiki', name: 'KIKI V BIKINÁCH', text: 'Plážový skin pro Kiki: plavky a sluneční brýle.' },
+  { id: 'michael', title: 'Dej 75 bodů za Bémiče', goal: 75, reward: 'michael', kind: 'skin', char: 'bemic', name: 'MICHAEL BÉMIČ', text: 'Skin pro Bémiče: holohlavý, tmavá kůže a červený basketbalový dres s číslem 23.' },
 ];
 const TASK_KEY = 'basket67.ukoly';
 const Tasks = {
@@ -244,7 +244,7 @@ const Tasks = {
     const o = this.get();
     return t.id === 'bikini' ? o.bestGoals : o.bemicGoals;
   },
-  // po zápase: zapsat góly a vrátit nově splněné úkoly
+  // po zápase: zapsat body a vrátit nově splněné úkoly
   record(charId, goals) {
     const o = this.get();
     o.bestGoals = Math.max(o.bestGoals, goals);
@@ -273,18 +273,18 @@ function codeHash(s) {
   return h.toString(16);
 }
 // format 1v1: opp = soupeř; 2v2: duo = dvojice soupeřů (hraješ se spoluhráčem z tvé dvojice).
-// goal: podmínka výhry – by (rozdíl gólů), clean (bez obdrženého gólu), goals (aspoň tolik gólů).
+// goal: podmínka výhry – by (rozdíl bodů), maxAgainst (soupeř dá nejvýš tolik bodů), points (aspoň tolik bodů).
 const STORY = [
   { format: '1v1', opp: 'toma', level: 'easy', boost: 1, goal: {}, title: 'Sídlištní plácek', text: 'Tóma tě vyzve na první zápas. Ukaž, co v tobě je!' },
-  { format: '1v1', opp: 'peli', level: 'easy', boost: 1.05, goal: { by: 2 }, title: 'Školní hřiště', text: 'Peli je rychlík. Tentokrát to musí být jasná výhra.' },
+  { format: '1v1', opp: 'peli', level: 'easy', boost: 1.05, goal: { by: 5 }, title: 'Školní hřiště', text: 'Peli je rychlík. Tentokrát to musí být jasná výhra.' },
   { format: '2v2', duo: 2, level: 'medium', boost: 1, goal: {}, title: 'Odveta na sídlišti', text: 'Tóma a Peli si přivedli posilu. Hraje se 2 na 2, spoluhráče máš z tvé dvojice.' },
-  { format: '1v1', opp: 'kiki', level: 'medium', boost: 1.05, goal: { clean: true }, title: 'Okresní přebor', text: 'Kiki nikdy neprohrává. Porazíš ji, ani když nedostaneš gól?' },
-  { format: '2v2', duo: 3, level: 'medium', boost: 1.1, goal: { by: 3 }, title: 'Zimní stadion', text: 'Bémič a Kiki. Pozor na Skipera a zmrzlou bránu!', reward: 'moncler' },
-  { format: '1v1', opp: 'durcado', level: 'hard', boost: 1, goal: { goals: 3 }, title: 'Velké derby', text: 'Durcado hraje hlavou. Musíš mu dát aspoň 3 góly.' },
-  { format: '2v2', duo: 1, level: 'hard', boost: 1.05, goal: { by: 2 }, title: 'Jižní supi', text: 'Marsal a Durcado. Trojky z dálky a hlavičky – vydržíš to?' },
-  { format: '1v1', opp: 'simsa', level: 'hard', boost: 1.1, goal: { by: 3 }, title: 'Semifinále ligy', text: 'Šimša má VO2max 67. Uteče ti?' },
-  { format: '2v2', duo: 0, level: 'hard', boost: 1.12, goal: { by: 3 }, title: 'Finále ligy', text: 'Nelcis a Majda s obřím hermelínem. Poslední krok před bossem.' },
-  { format: '1v1', opp: 'milan', level: 'hard', boost: 1.15, goal: { by: 5 }, title: 'BOSS: Milan Voračka', text: 'Rozhodčí odložil píšťalku a jde hrát sám. Musíš ho rozdrtit o 5 gólů!', reward: 'pav' },
+  { format: '1v1', opp: 'kiki', level: 'medium', boost: 1.05, goal: { maxAgainst: 6 }, title: 'Okresní přebor', text: 'Kiki nikdy neprohrává. Porazíš ji tak, že dá nejvýš 6 bodů?' },
+  { format: '2v2', duo: 3, level: 'medium', boost: 1.1, goal: { by: 7 }, title: 'Zimní stadion', text: 'Bémič a Kiki. Pozor na Skipera a zmrzlý koš!', reward: 'moncler' },
+  { format: '1v1', opp: 'durcado', level: 'hard', boost: 1, goal: { points: 8 }, title: 'Velké derby', text: 'Durcado blokuje hlavou. Musíš mu dát aspoň 8 bodů.' },
+  { format: '2v2', duo: 1, level: 'hard', boost: 1.05, goal: { by: 5 }, title: 'Jižní supi', text: 'Marsal a Durcado. Trojky z dálky a bloky – vydržíš to?' },
+  { format: '1v1', opp: 'simsa', level: 'hard', boost: 1.1, goal: { by: 7 }, title: 'Semifinále ligy', text: 'Šimša má VO2max 67. Uteče ti?' },
+  { format: '2v2', duo: 0, level: 'hard', boost: 1.12, goal: { by: 7 }, title: 'Finále ligy', text: 'Nelcis a Majda s obřím hermelínem. Poslední krok před bossem.' },
+  { format: '1v1', opp: 'milan', level: 'hard', boost: 1.15, goal: { by: 12 }, title: 'BOSS: Milan Voračka', text: 'Rozhodčí odložil píšťalku a jde hrát sám. Musíš ho rozdrtit o 12 bodů!', reward: 'pav' },
 ];
 // Odměny příběhu (náhled po klepnutí).
 const STORY_REWARDS = {
@@ -293,17 +293,17 @@ const STORY_REWARDS = {
 };
 const plural = (n, one, few, many) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many);
 function storyGoalText(g) {
-  if (g.by) return `Vyhraj o ${g.by} ${plural(g.by, 'gól', 'góly', 'gólů')}`;
-  if (g.clean) return 'Vyhraj a nedostaň gól';
-  if (g.goals) return `Vyhraj a dej aspoň ${g.goals} ${plural(g.goals, 'gól', 'góly', 'gólů')}`;
+  if (g.by) return `Vyhraj o ${g.by} ${plural(g.by, 'bod', 'body', 'bodů')}`;
+  if (g.maxAgainst) return `Vyhraj a soupeř dá nejvýš ${g.maxAgainst} ${plural(g.maxAgainst, 'bod', 'body', 'bodů')}`;
+  if (g.points) return `Vyhraj a dej aspoň ${g.points} ${plural(g.points, 'bod', 'body', 'bodů')}`;
   return 'Vyhraj zápas';
 }
-// Splnil hráč podmínku? (my, opp = góly; pens = vyhrál až na penalty)
+// Splnil hráč podmínku? (my, opp = body; won = vyhrál, i na trestné hody)
 function storyGoalMet(g, my, opp, won) {
   if (!won) return false;
   if (g.by && my - opp < g.by) return false;
-  if (g.clean && opp > 0) return false;
-  if (g.goals && my < g.goals) return false;
+  if (g.maxAgainst && opp > g.maxAgainst) return false;
+  if (g.points && my < g.points) return false;
   return true;
 }
 // Soupeř úrovně (když hraješ za stejnou postavu / dvojici, dostaneš náhradu).
@@ -370,21 +370,21 @@ const SUPER_COLORS = {
 };
 const superColor = (id) => SUPER_COLORS[id] || '#ffc93c';
 
-// Superschopnosti postav (ostatní mají superstřelu).
-//  cheese  – v bráně jejich týmu se objeví obří hermelín a na 3 s ji zablokuje
+// Superschopnosti postav (ostatní mají superhod).
+//  cheese  – na koš jejich týmu spadne obří hermelín a na 3 s ho zablokuje
 //  vo2     – „MÁM VO2max 67“: 5 s běhá 2× rychleji
-//  basket  – „STŘÍLIM TY TROJKY“: míč se změní v basketbalový a letí obloukem přes obránce do koše nad bránou
-//  penguin – na 3 s se promění v tučňáka a jejich brána zamrzne
+//  basket  – „STŘÍLIM TY TROJKY“: Marsal chytí míč nad hlavu a hodí jistou trojku přes obránce
+//  penguin – na 3 s se promění v tučňáka a jejich koš zamrzne
 const POWERS = {
-  shot: { name: 'Superstřela', short: 'Super', icon: '⚡', desc: 'Dělová rána s ohněm, odstřelí soupeře' },
-  cheese: { name: 'Obří hermelín', short: 'Hermelín', icon: '🧀', desc: 'Na 3 s zablokuje vaši bránu' },
+  shot: { name: 'Superhod', short: 'Super', icon: '⚡', desc: 'Ohnivý hod do koše, odstřelí soupeře v cestě' },
+  cheese: { name: 'Obří hermelín', short: 'Hermelín', icon: '🧀', desc: 'Na 3 s zablokuje váš koš' },
   vo2: { name: 'VO2max 67', short: 'VO2max', icon: '💨', desc: '5 s běhá 2× rychleji' },
   prime: { name: 'JENDA PRIME', short: 'Prime', icon: '⭐', desc: '5 s v bílém dresu Realu Madrid: rychlejší, silnější, skáče výš' },
   grow: { name: 'Obří páv', short: 'Obr', icon: '🦚', desc: 'Na 3 s se zvětší a ztloustne, kdo do něj narazí, je omráčený' },
   flash: { name: 'Flash', short: 'Flash', icon: '😳', desc: 'Vyhrne triko a soupeři na 3 s ztuhnou s vyvalenýma očima' },
   redcard: { name: 'Červená karta', short: 'Karta', icon: '🟥', desc: 'Soupeři na 2 s ztuhnou' },
-  basket: { name: 'Trojka', short: 'Trojka', icon: '🏀', desc: 'U míče: míč se změní v basketbalový a letí obloukem do brány soupeře' },
-  penguin: { name: 'Skiper', short: 'Skiper', icon: '🐧', desc: 'Promění se v tučňáka, brána zamrzne na 3 s' },
+  basket: { name: 'Trojka', short: 'Trojka', icon: '🏀', desc: 'U míče: chytí ho nad hlavu a hodí jistou trojku do koše soupeře' },
+  penguin: { name: 'Skiper', short: 'Skiper', icon: '🐧', desc: 'Promění se v tučňáka, váš koš zamrzne na 3 s' },
 };
 const CHAR_POWER = { nelcis: 'cheese', simsa: 'vo2', bemic: 'penguin', marsal: 'basket', jenda: 'prime', milan: 'redcard', pav: 'grow', sully: 'flash' };
 const GROW_TIME = 3;   // Obří páv
@@ -396,11 +396,11 @@ const REDCARD_TIME = 2;
 const PRIME_TIME = 5;
 const PRIME_SPEED = 1.5; // rychlost běhu
 const PRIME_JUMP = 1.3;  // výskok
-const PRIME_KICK = 1.4;  // síla kopu
+const PRIME_KICK = 1.4;  // síla hodu (JENDA PRIME hází přesněji)
 // bílý dres se zlatým a tmavomodrým lemováním (bez znaku klubu)
 const PRIME_KIT = { name: 'JENDA PRIME', short: 'Jenda Prime', color: '#f8f8f5', dark: '#d9dde6', light: '#c9a227', num: '#1d2b5c' };
 const powerOf = (id) => CHAR_POWER[id] || 'shot';
-const BLOCK_TIME = 3;    // jak dlouho hermelín / led blokuje bránu
+const BLOCK_TIME = 3;    // jak dlouho hermelín / led blokuje koš
 const BOOST_TIME = 5;    // VO2max
 const BOOST_MUL = 2;
 const BASKET_REACH = 170; // jak blízko musí být Marsal u míče

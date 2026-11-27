@@ -19,3 +19,20 @@ test('trestný hod: střed obroučky = koš, okraj = obroučka, daleko = vedle',
   assert.equal(ev('ftResult(1, 0.5)'), 'miss');
   assert.equal(ev('ftResult(0, 1.1)'), 'miss');
 });
+
+test('příběh a úkoly počítají body místo gólů', () => {
+  const { ev } = loadGame();
+  assert.equal(ev('STORY[1].goal.by'), 5);
+  assert.equal(ev('STORY[4].goal.by'), 7);
+  assert.equal(ev('STORY[9].goal.by'), 12);
+  assert.equal(ev('STORY[5].goal.points'), 8);
+  assert.equal(ev('STORY[3].goal.maxAgainst'), 6);
+  assert.equal(ev("storyGoalText({ by: 5 })"), 'Vyhraj o 5 bodů');
+  assert.equal(ev("storyGoalText({ maxAgainst: 6 })"), 'Vyhraj a soupeř dá nejvýš 6 bodů');
+  assert.equal(ev("storyGoalText({ points: 8 })"), 'Vyhraj a dej aspoň 8 bodů');
+  assert.equal(ev("storyGoalMet({ maxAgainst: 6 }, 10, 6, true)"), true);
+  assert.equal(ev("storyGoalMet({ maxAgainst: 6 }, 10, 7, true)"), false);
+  assert.equal(ev("storyGoalMet({ points: 8 }, 7, 2, true)"), false);
+  assert.equal(ev("TASKS.find((t) => t.id === 'bikini').goal"), 35);
+  assert.equal(ev("TASKS.find((t) => t.id === 'michael').goal"), 75);
+});
