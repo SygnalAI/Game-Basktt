@@ -27,7 +27,7 @@ const ICE_SERVERS = [
 ];
 // Záložní přenos: veřejné MQTT servery přes WebSocket (zkouší se postupně).
 const RELAY_URLS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const RELAY_NS = 'fifa67/v2/';
+const RELAY_NS = 'basket67/v1/';
 
 function makeCode() {
   let s = '';
@@ -79,7 +79,7 @@ async function openRoomTransport(room, code) {
 
 async function openPeerTransport(code, asHost) {
   if (!window.Peer) await loadScript(PEERJS_SRC);
-  const hostId = 'hlavouni-' + code.toLowerCase();
+  const hostId = 'basket67-' + code.toLowerCase();
   // window.HLAVOUNI_PEER umožní testům použít vlastní server PeerJS
   const opts = Object.assign({ debug: 0, config: { iceServers: ICE_SERVERS } }, window.HLAVOUNI_PEER || {});
   const peer = asHost ? new window.Peer(hostId, opts) : new window.Peer(opts);
@@ -443,7 +443,7 @@ function combineTransports(first) {
 /* ---------- přenos přes BroadcastChannel (testy v jednom prohlížeči) ---------- */
 
 function openBroadcastTransport(code) {
-  const ch = new BroadcastChannel('hlavouni-' + code);
+  const ch = new BroadcastChannel('basket67-' + code);
   const me = 'bc-' + randomId(6);
   const mine = {};
   const others = new Map(); // id -> { p, seen }

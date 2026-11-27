@@ -1,6 +1,6 @@
 'use strict';
 
-const STORE_PLAYER = 'hlavouni.hrac';
+const STORE_PLAYER = 'basket67.hrac';
 
 const Social = {
   pendingWrite: Promise.resolve(),

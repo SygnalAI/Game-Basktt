@@ -370,7 +370,7 @@ function drawSpeech(ctx, text, x, y, color, size, tail) {
 /* ---------------- renderer ---------------- */
 
 const ADS = [
-  { t: 'FIFA67', bg: '#0d1526', fg: '#ffc93c' },
+  { t: 'BASKET67', bg: '#0d1526', fg: '#ffc93c' },
   { t: 'KOPAČKY BLESK', bg: '#2f80ff', fg: '#ffffff' },
   { t: 'LIMO HLAVIČKA', bg: '#ffc93c', fg: '#0d1526' },
   { t: 'PEKÁRNA U MÍČE', bg: '#e8458f', fg: '#ffffff' },
@@ -912,7 +912,7 @@ const Renderer = {
       if (slot === 0) {
         ctx.font = `38px ${FONT_D}`;
         ctx.fillStyle = '#ffc93c';
-        ctx.fillText('FIFA67', cx, cy + 2 + Math.sin(now * 0.003) * 3);
+        ctx.fillText('BASKET67', cx, cy + 2 + Math.sin(now * 0.003) * 3);
       } else {
         const sp = SPONSORS[slot - 1];
         ctx.fillStyle = sp.bg;

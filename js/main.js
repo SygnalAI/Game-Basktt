@@ -1,11 +1,11 @@
 'use strict';
 /* Herní smyčka, průběh zápasu, obrazovky a online režim. */
 
-const STORE_LOBBY = 'hlavouni.lobby';
-const STORE_MUTE = 'hlavouni.ztlumeno';
-const STORE_NAME = 'hlavouni.jmeno';
-const STORE_SWAP = 'hlavouni.prohodit';
-const STORE_PROFILE = 'hlavouni.profil';
+const STORE_LOBBY = 'basket67.lobby';
+const STORE_MUTE = 'basket67.ztlumeno';
+const STORE_NAME = 'basket67.jmeno';
+const STORE_SWAP = 'basket67.prohodit';
+const STORE_PROFILE = 'basket67.profil';
 
 const store = {
   get(key, fallback) {
@@ -2026,7 +2026,7 @@ const Game = {
         speed = 1.6;
       }
     }
-    // trailer: kameru řídí scénář
+    // scénář může převzít kameru
     const o = this.camOverride;
     if (o) {
       tx = o.x;
@@ -2666,7 +2666,7 @@ const UI = {
     this.setMuted(store.get(STORE_MUTE, false) === true);
     this.renderHelp();
     this.renderProfile();
-    document.getElementById('version').textContent = `FIFA67 · verze ${GAME_VERSION}`;
+    document.getElementById('version').textContent = `BASKET67 · verze ${GAME_VERSION} · podle hry FIFA67 od jenik864`;
     this.orient();
   },
 
@@ -2984,9 +2984,9 @@ const UI = {
 
   invite() {
     const link = this.inviteLink();
-    const text = `Pojď hrát FIFA67! Kód hry: ${Online.code}`;
+    const text = `Pojď hrát BASKET67! Kód hry: ${Online.code}`;
     if (link && navigator.share) {
-      navigator.share({ title: 'FIFA67', text, url: link }).catch(() => {});
+      navigator.share({ title: 'BASKET67', text, url: link }).catch(() => {});
       return;
     }
     this.copy(link ? `${text}\n${link}` : text, link ? 'Pozvánka s odkazem zkopírována' : 'Kód zkopírován');
@@ -3545,28 +3545,24 @@ function boot() {
   });
 
   let last = performance.now();
-  // jeden snímek hry (při nahrávání traileru ho volá nahrávací skript s přesným časem)
+  // jeden snímek hry
   const tick = (now) => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
-    if (Trailer.on) Trailer.update(now);
     Game.update(dt);
     Renderer.draw(Game);
-    if (Trailer.on) Trailer.draw(now);
     if (Game.screen === 'home') Renderer.drawHero(heroCanvas, now);
     else if (Game.screen === 'lobby' && !UI.el.lobby.hidden) LobbyUI.animate(now / 1000);
   };
   window.hlavouniTick = tick;
   const frame = (now) => {
-    if (Trailer.manual) return; // nahrávání: snímky řídí skript
     tick(now);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
-  window.hlavouni = { Game, Match, Renderer, Input, Online, Net, Trailer };
+  window.hlavouni = { Game, Match, Renderer, Input, Online, Net };
   Updater.init();
-  Trailer.init();
 }
 
 /*
@@ -3594,7 +3590,7 @@ const Updater = {
         if (!v || v === GAME_VERSION) return;
         // jednou za verzi (kdyby server ještě chvíli posílal starou stránku, nezacyklí se to)
         let tried = '';
-        try { tried = sessionStorage.getItem('hlavouni.upd') || ''; } catch (e) { /* nevadí */ }
+        try { tried = sessionStorage.getItem('basket67.upd') || ''; } catch (e) { /* nevadí */ }
         if (tried === v) return;
         if (Game.screen !== 'home' && Game.screen !== 'online') {
           this.pending = v;
@@ -3605,7 +3601,7 @@ const Updater = {
       .catch(() => { this.busy = false; });
   },
   reload(v) {
-    try { sessionStorage.setItem('hlavouni.upd', v); } catch (e) { /* nevadí */ }
+    try { sessionStorage.setItem('basket67.upd', v); } catch (e) { /* nevadí */ }
     UI.toast(`Stahuji novou verzi ${v}…`);
     setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash), 600);
   },

@@ -11,7 +11,6 @@ const ASSETS = new Map([
   ['style.css', 'text/css; charset=utf-8'],
   ['version.json', 'application/json'],
   ['manifest.webmanifest', 'application/manifest+json'],
-  ['trailer.mp4', 'video/mp4'],
 ]);
 const API_PATH = '/api/social/';
 const PAGE_SIZE = 20;
@@ -70,31 +69,13 @@ async function serveAsset(req, res, pathname) {
   const info = await stat(path).catch(() => null);
   if (!info?.isFile()) throw new RequestError(404, 'not_found');
 
-  let start = 0, end = info.size - 1;
-  const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache' };
-  const range = file === 'trailer.mp4' && req.headers.range;
-  if (file === 'trailer.mp4') headers['Accept-Ranges'] = 'bytes';
-  if (range) {
-    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-    if (match && (match[1] || match[2])) {
-      start = match[1] ? Number(match[1]) : Math.max(0, info.size - Number(match[2]));
-      if (match[1] && match[2]) end = Math.min(end, Number(match[2]));
-    } else {
-      start = info.size;
-    }
-    if (start > end) {
-      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${info.size}` });
-      res.end();
-      return;
-    }
-    headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
-  }
-  res.writeHead(range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1 });
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache', 'Content-Length': info.size };
+  res.writeHead(200, headers);
   if (req.method === 'HEAD' || !info.size) res.end();
-  else await pipeline(createReadStream(path, { start, end }), res);
+  else await pipeline(createReadStream(path), res);
 }
 
-export async function createGameServer({ dataDir = '.fifa67', webOrigin = '' } = {}) {
+export async function createGameServer({ dataDir = '.basket67', webOrigin = '' } = {}) {
   await mkdir(dataDir, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'players.sqlite'), { timeout: 5000 });
   db.exec(`
@@ -254,11 +235,11 @@ export async function createGameServer({ dataDir = '.fifa67', webOrigin = '' } =
 
 if (import.meta.main) {
   const server = await createGameServer({
-    dataDir: process.env.FIFA67_DATA_DIR,
-    webOrigin: process.env.FIFA67_WEB_ORIGIN,
+    dataDir: process.env.BASKET67_DATA_DIR,
+    webOrigin: process.env.BASKET67_WEB_ORIGIN,
   });
   server.listen(Number(process.env.PORT ?? 8000), process.env.HOST ?? '0.0.0.0', () => {
     const { address, port } = server.address();
-    console.log(`FIFA67 běží na http://${address}:${port}`);
+    console.log(`BASKET67 běží na http://${address}:${port}`);
   });
 }

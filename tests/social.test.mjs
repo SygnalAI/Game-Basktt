@@ -13,13 +13,13 @@ const stats = (trophies, played = 8) => ({
 });
 
 test('profil, pořadí a soukromí přátel přežijí přejmenování, opakované požadavky i restart', async (t) => {
-  const dataDir = await mkdtemp(join(tmpdir(), 'fifa67-test-'));
+  const dataDir = await mkdtemp(join(tmpdir(), 'basket67-test-'));
   let server, base;
   t.after(async () => {
     if (server?.listening) await new Promise((resolve) => server.close(resolve));
     await rm(dataDir, { recursive: true, force: true });
   });
-  const webOrigin = 'https://jenik864.github.io';
+  const webOrigin = 'https://sygnalai.github.io';
   const start = async () => {
     server = await createGameServer({ dataDir, webOrigin });
     server.listen(0, '127.0.0.1');
@@ -94,5 +94,5 @@ test('profil, pořadí a soukromí přátel přežijí přejmenování, opakovan
   });
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), webOrigin);
-  assert.equal((await fetch(base + '/.fifa67/players.sqlite')).status, 404);
+  assert.equal((await fetch(base + '/.basket67/players.sqlite')).status, 404);
 });

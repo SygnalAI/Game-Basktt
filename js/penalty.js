@@ -92,7 +92,7 @@ const PenScene = {
     x.fillRect(L, top - 8, R - L, bottom - top + 12);
     // reklamní tabule za bránou
     const by = 298, bh = 34, bw = 210;
-    const ads = [SPONSORS[0], { t: 'FIFA67', bg: '#0d1526', fg: '#ffc93c' }, SPONSORS[1], ADS[3], SPONSORS[0], ADS[1], SPONSORS[1]];
+    const ads = [SPONSORS[0], { t: 'BASKET67', bg: '#0d1526', fg: '#ffc93c' }, SPONSORS[1], ADS[3], SPONSORS[0], ADS[1], SPONSORS[1]];
     let k = 0;
     x.textAlign = 'center';
     x.textBaseline = 'middle';

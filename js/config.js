@@ -1,6 +1,6 @@
 'use strict';
 /*
- * FIFA67 – společné konstanty a pomocné funkce.
+ * BASKET67 – společné konstanty a pomocné funkce.
  * Hřiště má virtuální rozměr 1280 × 720 px, vykreslení se škáluje na velikost okna.
  */
 
@@ -70,10 +70,10 @@ const DUO_TEAMS = [
 const duoAvailable = (i) => !!DUO_TEAMS[i] && (!DUO_TEAMS[i].locked || Unlocks.has(DUO_TEAMS[i].locked));
 
 // Verze hry (vidět dole v menu, aby šlo poznat, jestli už běží nejnovější).
-const GAME_VERSION = '1.33';
+const GAME_VERSION = '0.1';
 
 // Veřejná adresa hry (GitHub Pages) – online tam funguje bez účtu na claude.ai.
-const PUBLIC_URL = 'https://jenik864.github.io/moje-aplikace/';
+const PUBLIC_URL = 'https://sygnalai.github.io/Game-Basktt/';
 
 // Prázdná hodnota používá API serveru hry. Na GitHub Pages sem patří veřejná HTTPS adresa API s koncovým lomítkem.
 const SOCIAL_API = '';
@@ -139,7 +139,7 @@ const DUO_SHOUTS = [
 ];
 
 // Odemčené věci na tomto zařízení (příběh, odměny).
-const UNLOCK_KEY = 'hlavouni.odemceno';
+const UNLOCK_KEY = 'basket67.odemceno';
 const Unlocks = {
   get() {
     try {
@@ -208,7 +208,7 @@ const TASKS = [
   { id: 'bikini', title: 'Dej 15 gólů v jednom zápase', goal: 15, reward: 'bikini', kind: 'skin', char: 'kiki', name: 'KIKI V BIKINÁCH', text: 'Plážový skin pro Kiki: plavky a sluneční brýle.' },
   { id: 'michael', title: 'Dej 30 gólů za Bémiče', goal: 30, reward: 'michael', kind: 'skin', char: 'bemic', name: 'MICHAEL BÉMIČ', text: 'Skin pro Bémiče: holohlavý, tmavá kůže a červený basketbalový dres s číslem 23.' },
 ];
-const TASK_KEY = 'hlavouni.ukoly';
+const TASK_KEY = 'basket67.ukoly';
 const Tasks = {
   get() {
     try {
@@ -296,7 +296,7 @@ function storyOpp(lv, me) {
   }
   return lv.opp === me ? 'marsal' : lv.opp; // Marsal 1 v 1 jinak nehraje
 }
-const STORY_KEY = 'hlavouni.pribeh';
+const STORY_KEY = 'basket67.pribeh';
 const Story = {
   get() {
     try {

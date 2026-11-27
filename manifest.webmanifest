@@ -1,7 +1,7 @@
 {
-  "name": "FIFA67 – fotbal velkých hlav",
-  "short_name": "FIFA67",
-  "description": "Fotbal velkých hlav 1 v 1 nebo 2 v 2, každý na svém telefonu.",
+  "name": "BASKET67 – basket velkých hlav",
+  "short_name": "BASKET67",
+  "description": "Basket velkých hlav 1 v 1 nebo 2 v 2, každý na svém telefonu.",
   "lang": "cs",
   "start_url": "./",
   "scope": "./",
