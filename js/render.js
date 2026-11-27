@@ -1032,7 +1032,7 @@ const Renderer = {
       ctx.fillText(String(m.score[1]), x + w * 0.73, cy + 4);
       ctx.fillStyle = '#ffc93c';
       ctx.font = `800 22px ${FONT_U}`;
-      ctx.fillText(fbClock(g.clock || 0), cx, cy + 2);
+      ctx.fillText(bkClock((g.half || 1) * QUARTER_LEN - (g.clock || 0)), cx, cy + 2);
     }
     // LED mřížka a lesk
     ctx.fillStyle = 'rgba(0,0,0,.22)';
@@ -4044,14 +4044,14 @@ const Renderer = {
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // fotbalové hodiny: 0:00 → 45:00 a 45:00 → 90:00
-    const left = g.half * HALF_LEN - g.clock;
-    const urgent = !g.golden && g.half === 2 && g.state === 'play' && left <= 5 && Math.floor(left * 2) % 2 === 0;
+    // basketbalové hodiny: každá čtvrtina 12:00 → 0:00
+    const left = g.half * QUARTER_LEN - g.clock;
+    const urgent = !g.golden && g.state === 'play' && left <= 5 && Math.floor(left * 2) % 2 === 0;
     ctx.font = `800 34px ${FONT_U}`;
     ctx.fillStyle = g.golden ? '#ffc93c' : urgent ? '#ff6b62' : '#f3f6ef';
-    ctx.fillText(fbClock(g.clock), x + timeW / 2, iy + ih / 2 + 2);
+    ctx.fillText(bkClock(left), x + timeW / 2, iy + ih / 2 + 2);
     // poločas pod hodinami
-    const lab = g.state === 'shootout' ? 'PENALTY' : g.golden ? 'ZLATÝ GÓL' : g.half === 1 ? '1. POLOČAS' : '2. POLOČAS';
+    const lab = g.state === 'shootout' ? 'TRESTNÉ HODY' : g.golden ? 'PRODLOUŽENÍ' : `${g.half || 1}. ČTVRTINA`;
     ctx.font = `800 15px ${FONT_U}`;
     const lw = ctx.measureText(lab).width + 18;
     ctx.fillStyle = g.golden ? '#ffc93c' : 'rgba(8,13,26,.85)';

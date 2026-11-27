@@ -405,9 +405,16 @@ const BOOST_TIME = 5;    // VO2max
 const BOOST_MUL = 2;
 const BASKET_REACH = 170; // jak blízko musí být Marsal u míče
 const BASKET_Y = HOOP_Y;     // trojka letí do obroučky
-const HALF_LEN = 45;      // poločas trvá 45 s (na hodinách 45 minut)
+const QUARTERS = 4;       // zápas má 4 čtvrtiny
+const QUARTER_LEN = 30;   // čtvrtina trvá 30 s (na hodinách 12 minut)
+const HALF_LEN = QUARTER_LEN; // starší název (hodiny počítají po čtvrtinách)
 
-// Fotbalové hodiny: 1 s hry = 1 minuta na hodinách.
+// Basketbalové hodiny: odpočet čtvrtiny 12:00 → 0:00 (1 s hry = 24 s na hodinách).
+function bkClock(left) {
+  const t = Math.max(0, Math.ceil(left * 24 - 1e-6));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+// Fotbalové hodiny (už se nepoužívají): 1 s hry = 1 minuta na hodinách.
 function fbClock(sec) {
   const m = Math.floor(sec), s = Math.floor((sec - m) * 60);
   return `${m}:${String(s).padStart(2, '0')}`;

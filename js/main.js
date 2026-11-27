@@ -43,7 +43,9 @@ const PEN_PHASE = { intro: 0, aim: 1, flight: 2, result: 3 };
 const PEN_PHASES = ['intro', 'aim', 'flight', 'result'];
 const HALF_SHOW = 1.6; // za jak dlouho po hvizdu se ukáže poločasová přestávka
 // Statistiky týmu: góly, držení míče (s), střely, na bránu, hlavičky, superschopnosti, odstřelení
-const ST_POS = 1, ST_SHOT = 2, ST_ON = 3, ST_HEAD = 4, ST_POW = 5, ST_KNOCK = 6;
+// statistiky týmu: 1 držení, 2 hody, 3 koše, 4 bloky (hlavou), 5 superschopnosti, 6 odstřelení, 7 trojky, 8 smeče
+const ST_POS = 1, ST_SHOT = 2, ST_ON = 3, ST_HEAD = 4, ST_POW = 5, ST_KNOCK = 6, ST_THREE = 7, ST_DUNK = 8;
+const ST_N = 9;
 const REPLAY_SPEED = 0.7;  // zpomalení záznamu gólu
 const RESULT_AT = 5.4;     // kdy po konci zápasu ukázat výsledek (s)
 const INTERP_MS = 75;
@@ -60,7 +62,7 @@ const Game = {
   lobby: null,
   prefs: {},
   clock: 0,       // uběhlé sekundy zápasu (na hodinách minuty)
-  half: 1,        // 1. nebo 2. poločas, 3 = zlatý gól
+  half: 1,        // čtvrtina 1–4
   golden: false,
   tstats: null,
   msg: null,
@@ -655,7 +657,7 @@ const Game = {
     this.half = 1;
     this.halfShown = false;
     this.golden = false;
-    this.tstats = [0, 1].map(() => [0, 0, 0, 0, 0, 0, 0]);
+    this.tstats = [0, 1].map(() => new Array(ST_N).fill(0));
     this.lastTick = -1;
     this.countShown = 0;
     this.scorePop = [0, 0];
@@ -752,6 +754,15 @@ const Game = {
         Effects.puff(a[0], a[1]);
         if (live) Sound.head(a[2]);
         break;
+      case 'dunk':
+        Effects.rings.push({ x: a[0], y: a[1], t: 0, dur: 0.35, r0: 16, r1: 110, rgb: '255,150,60' });
+        Effects.spark(a[0], a[1]);
+        Renderer.netHit(a[2], a[1], 14);
+        if (live) {
+          Effects.shake(12);
+          Sound.thud();
+        }
+        break;
       case 'bounce':
         if (a[1] > 0.55) Effects.dust(a[0]);
         if (live) Sound.bounce(a[1]);
@@ -772,7 +783,7 @@ const Game = {
       case 'goal':
         this.goalTeam = a[0];
         this.scorerIdx = a[1] === undefined ? -1 : a[1];
-        if (live && !a[2]) this.stat(a[1], 'goals');
+        if (live && !a[2]) this.stat(a[1], 'goals', a[3] || 2); // body hráče
         if (m) Effects.confetti(a[0], m.teams[a[0]]);
         if (m && live) {
           const T = m.teams[a[0]];
@@ -1014,6 +1025,9 @@ const Game = {
         this.fx('kick', d.x, d.y, d.dir, d.power);
         this.countShot(false);
         break;
+      case 'dunk':
+        this.fx('dunk', d.x, d.y, d.side);
+        break;
       case 'head':
         this.fx('head', d.x, d.y, Math.min(1, d.impact / 700));
         this.countShot(true);
@@ -1099,17 +1113,23 @@ const Game = {
     this.state = 'goal';
     this.stateT = 0;
     this.goalT = this.gameT;
-    const s = d.scorer;
+    const s = d.scorer, pts = d.pts || 2;
     let sub = '';
     if (s) {
       const who = s.isHuman && s.label && s.label !== s.look.name ? `${s.look.name} (${s.label})` : s.look.name;
-      const how = d.how === 'super' ? ' superstřelou' : d.how === 'head' ? ' hlavou' : '';
-      sub = d.own ? `Vlastní gól: ${who}` : `Skóruje ${who}${how}`;
+      const how = d.how === 'super' ? ' superhodem' : d.how === 'head' ? ' hlavou' : d.how === 'dunk' ? ' smečí' : d.how === 'basket' ? ' trojkou' : '';
+      sub = d.own ? `Vlastní koš: ${who}` : `Skóruje ${who}${how}`;
+    }
+    if (!d.own && s && this.tstats) {
+      this.addStat(s, ST_ON);
+      if (pts === 3) this.addStat(s, ST_THREE);
+      if (d.how === 'dunk') this.addStat(s, ST_DUNK);
     }
     this.shout('goal', d.team);
-    this.showMsg('GÓL!', sub, 2.5, this.match.teams[d.team].color, 150);
+    const title = d.how === 'dunk' ? 'SMEČ!' : pts === 3 ? 'TROJKA!' : 'KOŠ!';
+    this.showMsg(title, sub ? `+${pts} · ${sub}` : `+${pts}`, 2.5, this.match.teams[d.team].color, 150);
     this.scorePop[d.team] = performance.now();
-    this.fx('goal', d.team, d.scorerIdx, d.own ? 1 : 0);
+    this.fx('goal', d.team, d.scorerIdx, d.own ? 1 : 0, pts);
   },
 
   // Konec 1. poločasu: hvizd, hráči zastaví, pak přestávka se statistikami.
@@ -1117,7 +1137,7 @@ const Game = {
     this.state = 'halftime';
     this.stateT = 0;
     this.halfShown = false;
-    this.showMsg('POLOČAS', 'Rozhodčí Milan Voračka ukončil 1. poločas', 1.6, '#f3f6ef', 110);
+    this.showMsg('POLOČAS', 'Rozhodčí Milan Voračka ukončil 2. čtvrtinu', 1.6, '#f3f6ef', 110);
     this.fx('whistle', 'half');
     Touch.show(false);
   },
@@ -1126,16 +1146,28 @@ const Game = {
     if (this.mode === 'guest' || this.state !== 'halftime') return;
     const m = this.match;
     m.kickoff();
-    this.half = 2;
-    this.clock = HALF_LEN;
+    this.half = 3;
+    this.clock = 2 * QUARTER_LEN;
     this.rec = [];
     this.state = 'countdown';
     this.stateT = 0;
     this.countShown = 0;
-    this.showMsg('2. POLOČAS', '', 1.2, '#ffc93c', 90);
+    this.showMsg('3. ČTVRTINA', '', 1.2, '#ffc93c', 90);
     UI.show(null);
     Touch.build();
     Touch.show(!!this.myPlayer());
+  },
+
+  // Konec 1. nebo 3. čtvrtiny: hvizd, krátká pauza a rozskok uprostřed.
+  quarterBreak() {
+    const m = this.match;
+    this.half++;
+    m.kickoff();
+    this.rec = [];
+    this.state = 'kickoff';
+    this.stateT = -1.2;
+    this.showMsg(`${this.half}. ČTVRTINA`, `Konec ${this.half - 1}. čtvrtiny`, 1.8, '#ffc93c', 100);
+    this.fx('whistle', 'half');
   },
 
   /* ---------------- penalty ---------------- */
@@ -1472,15 +1504,17 @@ const Game = {
       case 'play': {
         this.clock += dt;
         if (!this.golden) {
-          const end = this.half * HALF_LEN;
+          const end = this.half * QUARTER_LEN;
           const left = Math.ceil(end - this.clock);
-          if (this.half === 2 && left <= 3 && left >= 1 && left !== this.lastTick) {
+          if (left <= 3 && left >= 1 && left !== this.lastTick) {
             this.lastTick = left;
             this.fx('tick');
           }
           if (this.clock >= end) {
             this.clock = end;
-            if (this.half === 1) this.halfTime();
+            this.lastTick = 0;
+            if (this.half === 2) this.halfTime();
+            else if (this.half < QUARTERS) this.quarterBreak();
             else this.timeUp();
             if (this.state !== 'play') break;
           }
@@ -1667,9 +1701,9 @@ const Game = {
     return this.match && this.match.ball.x > W / 2 ? 0 : 1;
   },
 
-  stat(idx, key) {
+  stat(idx, key, v = 1) {
     const st = this.stats && this.stats[idx];
-    if (st) st[key]++;
+    if (st) st[key] += v;
   },
 
   // Statistiky týmu (počítá hostitel, kamarádi je dostanou).
@@ -1678,18 +1712,12 @@ const Game = {
     this.tstats[p.team][k] += v;
   },
 
-  // Střela: míč letí k brance soupeře; na bránu, když by bez hráčů skončil v bráně.
-  countShot(header, force) {
+  // Hod na koš (každý hod, smeč i superhod); hlavou jen blok / doskok.
+  countShot(header) {
     const m = this.match, b = m && m.ball, p = b && b.lastTouch;
     if (!p || this.state !== 'play') return;
     if (header) this.addStat(p, ST_HEAD);
-    const dir = p.team === 0 ? 1 : -1;
-    if (!force && b.vx * dir < 260) return;
-    this.addStat(p, ST_SHOT);
-    const pred = predictBall(b, 1.8);
-    const hx = hoopX(p.team === 0 ? 1 : 0);
-    const on = pred.some((q) => Math.abs(q.x - hx) < RIM_HALF + 6 && Math.abs(q.y - HOOP_Y) < 30);
-    if (on || force) this.addStat(p, ST_ON);
+    else this.addStat(p, ST_SHOT);
   },
 
   // Hráč zápasu: nejvíc gólů, pak odstřelení a superstřely (vítězný tým má přednost).
@@ -1701,7 +1729,7 @@ const Game = {
     m.players.forEach((p, i) => {
       const st = this.stats[i];
       if (!st) return;
-      const sc = st.goals * 10 + st.knocks * 3 + st.supers + (p.team === win ? 5 : 0);
+      const sc = st.goals * 4 + st.knocks * 3 + st.supers + (p.team === win ? 5 : 0); // goals = body
       if (sc > bestScore) {
         bestScore = sc;
         best = i;
@@ -1728,17 +1756,18 @@ const Game = {
     let delta;
     if (win) {
       const base = Math.round(8 * mult);
-      const big = Math.max(0, Math.min(3, Math.abs(m.score[0] - m.score[1]) - 1));
-      const goals = Math.min(3, st.goals);
+      // body se přepočítají na „góly“ (koš ≈ 2,5 bodu), aby poháry zůstaly jako ve FIFA67
+      const big = Math.max(0, Math.min(3, Math.round(Math.abs(m.score[0] - m.score[1]) / 2.5) - 1));
+      const goals = Math.min(3, Math.round(st.goals / 2.5));
       delta = base + big + goals;
       parts.push(`výhra +${base}`);
       if (big > 0) parts.push(`rozdíl +${big}`);
-      if (goals > 0) parts.push(`tvoje góly +${goals}`);
+      if (goals > 0) parts.push(`tvoje body +${goals}`);
     } else {
       const lose = this.mode === 'local' && setup.level === 'easy' ? 1 : 3;
-      const goals = Math.min(2, st.goals);
+      const goals = Math.min(2, Math.round(st.goals / 2.5));
       delta = -Math.min(before, Math.max(0, lose - goals));
-      parts.push(goals ? `prohra −${lose}, tvoje góly +${goals}` : `prohra −${lose}`);
+      parts.push(goals ? `prohra −${lose}, tvoje body +${goals}` : `prohra −${lose}`);
     }
     // vítězství v turnaji
     this.cupRecord();
@@ -2234,7 +2263,7 @@ const Game = {
     this.clock = 0;
     this.half = 1;
     this.halfShown = false;
-    this.tstats = [0, 1].map(() => [0, 0, 0, 0, 0, 0, 0]);
+    this.tstats = [0, 1].map(() => new Array(ST_N).fill(0));
     this.introTalk = this.makeTalk(setup);
     this.stats = setup.players.map(() => ({ goals: 0, knocks: 0, supers: 0 }));
     Input.clear();
@@ -2317,7 +2346,7 @@ const Game = {
       UI.showHalf();
     }
     this.clock = (Number(g.t) || 0) / 10;
-    this.half = [1, 2, 3].includes(g.hf) ? g.hf : 1;
+    this.half = [1, 2, 3, 4].includes(g.hf) ? g.hf : 1;
     this.golden = !!g.gd;
     // penalty
     if (Array.isArray(g.pn)) this.match.pens = [Number(g.pn[0]) || 0, Number(g.pn[1]) || 0];
@@ -2342,7 +2371,7 @@ const Game = {
     } else if (this.state !== 'over') {
       this.pen = null;
     }
-    if (Array.isArray(g.ts) && g.ts.length === 2) this.tstats = g.ts.map((a) => (Array.isArray(a) ? a.slice(0, 7).map((v) => Number(v) || 0) : [0, 0, 0, 0, 0, 0, 0]));
+    if (Array.isArray(g.ts) && g.ts.length === 2) this.tstats = g.ts.map((a) => (Array.isArray(a) ? a.slice(0, ST_N).map((v) => Number(v) || 0) : new Array(ST_N).fill(0)));
     if (g.rs && !this.resultShown) {
       this.resultShown = true;
       UI.showResult();
@@ -2760,13 +2789,16 @@ const UI = {
     }
     el.appendChild(head);
     const pos = ts[0][ST_POS] + ts[1][ST_POS];
+    const pct = (t) => (ts[t][ST_SHOT] > 0 ? Math.min(100, Math.round((ts[t][ST_ON] / ts[t][ST_SHOT]) * 100)) : 0);
     const p0 = pos > 0 ? Math.round((ts[0][ST_POS] / pos) * 100) : 50;
     const rows = [
-      ['Góly', m.score[0], m.score[1]],
+      ['Body', m.score[0], m.score[1]],
       ['Držení míče', `${p0} %`, `${100 - p0} %`, p0, 100 - p0],
-      ['Střely', ts[0][ST_SHOT], ts[1][ST_SHOT]],
-      ['Na bránu', ts[0][ST_ON], ts[1][ST_ON]],
-      ['Hlavičky', ts[0][ST_HEAD], ts[1][ST_HEAD]],
+      ['Hody', ts[0][ST_SHOT], ts[1][ST_SHOT]],
+      ['Úspěšnost', `${pct(0)} %`, `${pct(1)} %`, pct(0), pct(1)],
+      ['Trojky', ts[0][ST_THREE] || 0, ts[1][ST_THREE] || 0],
+      ['Smeče', ts[0][ST_DUNK] || 0, ts[1][ST_DUNK] || 0],
+      ['Bloky', ts[0][ST_HEAD], ts[1][ST_HEAD]],
       ['Superschopnosti', ts[0][ST_POW], ts[1][ST_POW]],
       ['Odstřelení', ts[0][ST_KNOCK], ts[1][ST_KNOCK]],
     ];
