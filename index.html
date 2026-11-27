@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<title>FIFA67</title>
+<meta name="description" content="Fotbal velkých hlav: 1 v 1 nebo 2 v 2 proti počítači nebo online s kamarády, každý na svém telefonu.">
+<meta name="theme-color" content="#0b1324">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FIFA67">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Paytone+One&display=swap">
+<link rel="stylesheet" href="style.css?v=1.33">
+</head>
+<body>
+<!-- HRA:START -->
+<div id="app">
+  <canvas id="game" aria-label="Hřiště"></canvas>
+
+  <div id="hud">
+    <button id="profile-chip" class="profile-chip" type="button" aria-label="Profil a poháry" hidden>
+      <span class="rank-emblem" id="pc-emblem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 3.6 5v6.2c0 5.3 3.6 9.6 8.4 11 4.8-1.4 8.4-5.7 8.4-11V5z"/><path class="st" d="m12 6.6 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z"/></svg></span>
+      <span class="pc-text"><span class="pc-rank" id="pc-rank">Nováček</span><span class="pc-bar"><i id="pc-bar"></i></span></span>
+      <span class="pc-tro"><svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h3v2.5a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8.4 11.5H8a4 4 0 0 1-4-4V5h3zm0 4H6v.5a2 2 0 0 0 1.2 1.8zm10 0v2.3A2 2 0 0 0 18 7.5V7z"/></svg><b id="pc-tro">0</b></span>
+    </button>
+    <button id="btn-pause" class="icon-btn" type="button" aria-label="Pauza" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+    </button>
+    <button id="btn-fs" class="icon-btn" type="button" aria-label="Celá obrazovka" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="w" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button id="btn-mute" class="icon-btn" type="button" aria-label="Vypnout zvuk" aria-pressed="false">
+      <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="m16.5 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+  </div>
+
+  <div id="touch" hidden></div>
+  <button id="btn-skip" class="skip-btn" type="button" hidden>Přeskočit
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 5 7 7-7 7M13 5l7 7-7 7"/></svg>
+  </button>
+
+  <!-- hlavní menu -->
+  <section id="home" class="screen home" aria-labelledby="logo">
+    <canvas id="hero" class="hero" aria-hidden="true"></canvas>
+    <div class="home-main">
+      <header class="brand">
+        <h1 id="logo" class="logo" aria-label="FIFA67">FIFA<span class="logo-67">67<svg class="logo-ball" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#f7f8fa" stroke="#0b1220" stroke-width="3"/><path d="M20 12.5l7 5.1-2.7 8.2h-8.6L13 17.6z" fill="#0b1220"/><path d="M20 12.5V3M27 17.6l8.6-3M24.3 25.8l5.3 7.4M15.7 25.8l-5.3 7.4M13 17.6l-8.6-3" stroke="#0b1220" stroke-width="2.4" fill="none"/></svg></span></h1>
+        <p class="tagline">Fotbal velkých hlav</p>
+        <p class="sponsor-mini" aria-label="Partneři hry"><span class="sp-k">Partneři</span><span class="spm-hp">🌶️ HOT PEPPERS</span><span class="spm-rg">★ RADEGAST</span></p>
+      </header>
+      <div class="home-buttons">
+        <button id="btn-local" class="btn-play big" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+          Hrát
+        </button>
+        <div class="home-row">
+          <button id="btn-online" class="btn-game blue tile" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="13" rx="1.6"/><rect x="14" y="7" width="7" height="13" rx="1.6"/><path d="M10 10.5h4M12 8.5l2 2-2 2"/></svg>
+            <span>Online</span>
+          </button>
+          <button id="btn-cup" class="btn-game purple tile" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 12v4M8 20h8M9.5 16h5v4h-5z"/></svg>
+            <span>Turnaj</span>
+          </button>
+          <button id="btn-story" class="btn-game orange tile" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V4M5 4h11l-2.5 4L16 12H5"/></svg>
+            <span>Příběh</span>
+            <span id="story-lock" class="tile-lock" aria-label="Zamčeno"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          </button>
+          <button id="btn-players" class="btn-game green tile" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V12h6v8m0 0V5h6v15m0 0V9h6v11M3 20h18"/></svg>
+            <span>Žebříček</span>
+          </button>
+        </div>
+        <div class="home-extra">
+          <button id="btn-swap" class="btn-chip small" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>
+            <span id="swap-label">Joystick vlevo</span>
+          </button>
+          <button id="btn-tasks" class="btn-chip small" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+            <span>Úkoly</span>
+          </button>
+          <button id="btn-code" class="btn-chip small" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg>
+            <span>Kód</span>
+          </button>
+        </div>
+      </div>
+      <p id="home-help" class="home-help"></p>
+    </div>
+  </section>
+
+  <!-- online -->
+  <section id="online" class="screen online" aria-labelledby="online-title" hidden>
+    <header class="screen-top">
+      <button id="btn-online-back" class="btn-mini" type="button" aria-label="Zpět">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <h2 id="online-title" class="screen-title">Online s kamarády</h2>
+    </header>
+    <div class="online-grid">
+      <div class="online-card create">
+        <p class="card-kicker">Založ hru</p>
+        <label class="field" for="nick"><span>Tvoje přezdívka</span><input id="nick" type="text" maxlength="12" autocomplete="nickname" placeholder="např. Honza"></label>
+        <button id="btn-create" class="btn-play" type="button">Založit hru</button>
+      </div>
+      <div class="online-or">nebo</div>
+      <div class="online-card join">
+        <p class="card-kicker">Připoj se ke kamarádovi</p>
+        <label class="field" for="join-code"><span>Kód hry</span>
+          <input id="join-code" type="text" maxlength="4" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD"></label>
+        <button id="btn-join" class="btn-game blue" type="button">Připojit</button>
+      </div>
+    </div>
+    <p id="online-status" class="status" role="status"></p>
+    <div id="public-hint" class="public-hint" hidden>
+      <p>Bez účtu na Claude hrajte online na webu:</p>
+      <p class="url" id="public-url"></p>
+      <button id="btn-copy-public" class="btn-chip" type="button">Kopírovat adresu</button>
+    </div>
+  </section>
+
+  <!-- lobby -->
+  <section id="lobby" class="screen lobby" aria-labelledby="lobby-title" hidden>
+    <header class="lobby-top">
+      <button id="btn-lobby-back" class="btn-mini" type="button" aria-label="Zpět do menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <div class="lobby-heading">
+        <p id="lobby-kicker" class="lobby-kicker">Hra proti počítači</p>
+        <h2 id="lobby-title" class="lobby-title">Výběr hráčů</h2>
+      </div>
+      <ul id="lobby-members" class="members" aria-label="Hráči ve hře" hidden></ul>
+      <div id="lobby-invite" class="invite" hidden>
+        <div class="code-box"><span>Kód</span><strong id="lobby-code"></strong></div>
+        <button id="btn-invite" class="btn-invite" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+          Pozvat
+        </button>
+      </div>
+    </header>
+    <div id="slots" class="arena"></div>
+    <footer class="lobby-bottom">
+      <div class="lobby-settings">
+        <div id="lobby-mode" class="seg" role="group" aria-label="Zápas nebo turnaj" data-key="mode">
+          <button type="button" data-v="match">Zápas</button>
+          <button type="button" data-v="cup">Turnaj</button>
+        </div>
+        <div class="seg" role="group" aria-label="Formát" data-key="format">
+          <button type="button" data-v="1v1">1 v 1</button>
+          <button type="button" data-v="2v2">2 v 2</button>
+        </div>
+        <div id="lobby-level" class="seg" role="group" aria-label="Obtížnost počítače" data-key="level">
+          <button type="button" data-v="easy">Lehký</button>
+          <button type="button" data-v="medium">Střední</button>
+          <button type="button" data-v="hard">Těžký</button>
+        </div>
+      </div>
+      <div class="lobby-info">
+        <p id="lobby-power" class="lobby-power" hidden></p>
+        <p id="lobby-hint" class="hint"></p>
+        <p id="lobby-wait" class="status wait" hidden>Čeká se, až hostitel spustí zápas…</p>
+      </div>
+      <div class="lobby-actions">
+        <button id="btn-ready" class="btn-game green" type="button" hidden>Jsem připraven</button>
+        <button id="btn-start" class="btn-play" type="button">Hrát</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- pauza -->
+  <section id="pause" class="screen dim" aria-labelledby="pause-title" hidden>
+    <div class="dialog">
+      <h2 id="pause-title" class="screen-title big">Pauza</h2>
+      <div class="dialog-buttons">
+        <button id="btn-resume" class="btn-play" type="button">Pokračovat</button>
+        <button id="btn-restart" class="btn-game" type="button">Hrát znovu</button>
+        <button id="btn-quit" class="btn-game" type="button">Výběr hráčů</button>
+        <button id="btn-swap2" class="btn-chip" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>
+          <span id="swap-label2">Joystick vlevo</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- výsledek -->
+  <section id="result" class="screen dim" aria-labelledby="res-title" hidden>
+    <div class="dialog result">
+      <div class="res-main">
+        <p id="res-kicker" class="res-kicker">Konec zápasu</p>
+        <h2 id="res-title" class="res-title">Výhra!</h2>
+        <p class="res-score"><span id="res-a">0</span><span class="colon">:</span><span id="res-b">0</span></p>
+        <p id="res-sub" class="res-sub"></p>
+        <p id="res-wait" class="status wait" hidden>Čeká se na hostitele…</p>
+      </div>
+      <div class="res-side">
+        <div id="res-stats" class="res-card stats" hidden></div>
+        <div id="res-mvp" class="res-card mvp" hidden>
+          <canvas id="res-mvp-pic" class="mvp-pic" aria-hidden="true"></canvas>
+          <div class="mvp-text">
+            <p class="mini-kicker">Hráč zápasu · Radegast</p>
+            <p id="res-mvp-name" class="mvp-name"></p>
+            <p id="res-mvp-stats" class="mvp-stats"></p>
+          </div>
+        </div>
+        <div id="res-reward" class="res-card reward" hidden>
+          <div class="rw-top"><svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h3v2.5a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8.4 11.5H8a4 4 0 0 1-4-4V5h3zm0 4H6v.5a2 2 0 0 0 1.2 1.8zm10 0v2.3A2 2 0 0 0 18 7.5V7z"/></svg><b id="res-delta">+0</b><span id="res-total" class="rw-total">0</span></div>
+          <div class="rw-rank"><span class="rank-emblem" id="res-emblem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 3.6 5v6.2c0 5.3 3.6 9.6 8.4 11 4.8-1.4 8.4-5.7 8.4-11V5z"/><path class="st" d="m12 6.6 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z"/></svg></span><span id="res-rank" class="rw-name">Nováček</span><span class="rw-bar"><i id="res-bar"></i></span></div>
+          <p id="res-note" class="rw-note"></p>
+        </div>
+      </div>
+      <div class="dialog-buttons row">
+        <button id="btn-res-third" class="btn-game" type="button">Hlavní menu</button>
+        <button id="btn-res-second" class="btn-game" type="button">Výběr hráčů</button>
+        <button id="btn-res-main" class="btn-play" type="button">Hrát znovu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- poločas -->
+  <section id="half" class="screen dim" aria-labelledby="half-title" hidden>
+    <div class="dialog half">
+      <div class="half-main">
+        <p class="res-kicker">Přestávka</p>
+        <h2 id="half-title" class="res-title">Poločas</h2>
+        <p class="half-score"><span id="half-a" class="hs-team"></span><b id="half-sc">0 : 0</b><span id="half-b" class="hs-team"></span></p>
+        <div class="ref-card">
+          <canvas id="half-ref" class="ref-pic" aria-hidden="true"></canvas>
+          <div><p class="mini-kicker">Rozhodčí</p><p class="ref-name">Milan Voračka</p></div>
+        </div>
+      </div>
+      <div id="half-stats" class="res-card stats"></div>
+      <p class="sponsor-line">Poločas vám přináší <b class="sp-hp">🌶️ HOT PEPPERS</b></p>
+      <div class="dialog-buttons row">
+        <button id="btn-half-go" class="btn-play" type="button">Druhý poločas</button>
+      </div>
+      <p id="half-wait" class="status wait" hidden>Čeká se na hostitele…</p>
+    </div>
+  </section>
+
+  <!-- turnaj -->
+  <section id="cup" class="screen dim" aria-labelledby="cup-title" hidden>
+    <div class="dialog cup">
+      <header class="cup-head">
+        <h2 id="cup-title" class="screen-title">Turnaj</h2>
+        <p id="cup-sub" class="cup-sub"></p>
+      </header>
+      <div class="bracket">
+        <div class="br-semis">
+          <div class="br-match" id="br-s1"></div>
+          <div class="br-match" id="br-s2"></div>
+        </div>
+        <div class="br-link" aria-hidden="true"></div>
+        <div class="br-final">
+          <p class="mini-kicker">Finále</p>
+          <div class="br-match" id="br-f"></div>
+        </div>
+        <div class="br-cup" id="br-cup"><svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h3v2.5a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8.4 11.5H8a4 4 0 0 1-4-4V5h3zm0 4H6v.5a2 2 0 0 0 1.2 1.8zm10 0v2.3A2 2 0 0 0 18 7.5V7z"/></svg></div>
+      </div>
+      <div class="dialog-buttons row">
+        <button id="btn-cup-quit" class="btn-game" type="button">Ukončit turnaj</button>
+        <button id="btn-cup-play" class="btn-play" type="button">Hrát semifinále</button>
+      </div>
+      <p id="cup-wait" class="status wait" hidden>Čeká se, až hostitel spustí další zápas…</p>
+    </div>
+  </section>
+
+  <!-- odemčení příběhu kódem -->
+  <section id="unlock" class="screen dim" aria-labelledby="unlock-title" hidden>
+    <form id="unlock-form" class="dialog unlock" autocomplete="off">
+      <svg class="big-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <h2 id="unlock-title" class="screen-title">Příběh je zamčený</h2>
+      <p id="unlock-sub" class="unlock-sub">Zadej tajný kód</p>
+      <input id="unlock-code" class="unlock-input" type="text" maxlength="16" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Kód">
+      <p id="unlock-err" class="status error" hidden>Špatný kód</p>
+      <div class="dialog-buttons row">
+        <button id="btn-unlock-back" class="btn-game" type="button">Zpět</button>
+        <button id="btn-unlock-go" class="btn-play" type="submit">Odemknout</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- příběh -->
+  <section id="story" class="screen story-screen" aria-labelledby="story-title" hidden>
+    <div class="dialog story">
+      <header class="story-head">
+        <button id="btn-story-back" class="btn-mini" type="button" aria-label="Zpět">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <h2 id="story-title" class="screen-title">Příběh</h2>
+        <span id="story-prog" class="story-prog">0 / 10</span>
+      </header>
+      <div class="story-body">
+        <div class="story-me">
+          <p class="mini-kicker">Tvůj hráč</p>
+          <div class="sm-pick">
+            <button id="btn-sc-prev" class="btn-mini sm-arr" type="button" aria-label="Předchozí hráč"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <canvas id="story-pic" class="story-pic" aria-hidden="true"></canvas>
+            <button id="btn-sc-next" class="btn-mini sm-arr" type="button" aria-label="Další hráč"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+          <p id="story-name" class="sm-name"></p>
+          <p id="story-power" class="sm-power"></p>
+          <button id="btn-gold" class="btn-chip gold" type="button" aria-pressed="false" hidden>
+            <span id="gold-label">Moncler-Jenda</span>
+          </button>
+        </div>
+        <div class="story-right">
+          <ol id="story-map" class="story-map" aria-label="Úrovně"></ol>
+          <div class="story-info">
+            <div class="si-text">
+              <p id="si-kicker" class="mini-kicker"></p>
+              <h3 id="si-title" class="si-title"></h3>
+              <p id="si-text" class="si-desc"></p>
+              <p class="si-row"><span id="si-goal" class="si-goal"></span><button id="btn-story-reward" class="btn-chip reward" type="button" hidden></button></p>
+            </div>
+            <button id="btn-story-play" class="btn-play" type="button">Hrát</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- úkoly -->
+  <section id="tasks" class="screen dim" aria-labelledby="tasks-title" hidden>
+    <div class="dialog tasks-dlg">
+      <header class="tasks-head">
+        <h2 id="tasks-title" class="screen-title">Úkoly</h2>
+        <button id="btn-tasks-close" class="btn-mini" type="button" aria-label="Zavřít">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <ul id="task-list" class="task-list"></ul>
+    </div>
+  </section>
+
+  <!-- náhled odměny z příběhu -->
+  <section id="reward" class="screen dim" aria-labelledby="rw-title" hidden>
+    <div class="dialog reward-dlg">
+      <div id="rw-pics" class="rw-pics"></div>
+      <div class="rw-info">
+        <p id="rw-kicker" class="mini-kicker"></p>
+        <h2 id="rw-title" class="screen-title"></h2>
+        <p id="rw-text" class="rw-text"></p>
+        <p id="rw-how" class="rw-how"></p>
+        <div class="dialog-buttons row">
+          <button id="btn-reward-close" class="btn-play" type="button">Super</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="players" class="screen dim" aria-labelledby="players-title" hidden>
+    <div class="dialog players-dlg">
+      <header class="profile-head">
+        <h2 id="players-title" class="screen-title">Hráči</h2>
+        <button id="btn-players-close" class="btn-mini" type="button" aria-label="Zpět do menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+        </button>
+      </header>
+      <div class="players-tools">
+        <div class="seg" role="group" aria-label="Seznam hráčů">
+          <button id="btn-players-all" type="button" aria-pressed="true">Žebříček</button>
+          <button id="btn-players-friends" type="button" aria-pressed="false">Přátelé</button>
+        </div>
+        <form id="players-search-form" class="players-search" role="search">
+          <label class="field">
+            <input id="players-search" type="search" maxlength="12" aria-label="Přezdívka hráče" placeholder="Přezdívka" enterkeyhint="search">
+          </label>
+          <button class="btn-chip" type="submit">Hledat</button>
+        </form>
+      </div>
+      <p id="players-status" class="status players-status" role="status"></p>
+      <div id="players-results" class="players-results" hidden>
+        <div class="players-columns" aria-hidden="true"><span>Pořadí</span><span>Hráč</span><span>Pohárky</span></div>
+        <ol id="players-list" class="players-list" aria-label="Hráči podle pohárků"></ol>
+      </div>
+      <footer class="players-footer">
+        <button id="btn-players-join" class="btn-chip" type="button" hidden>Nastavit přezdívku</button>
+        <button id="btn-players-retry" class="btn-chip" type="button" hidden>Zkusit znovu</button>
+        <div class="players-pages" aria-label="Stránky">
+          <button id="btn-players-prev" class="btn-chip" type="button" hidden>Předchozí</button>
+          <button id="btn-players-next" class="btn-chip" type="button" hidden>Další</button>
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <section id="profile" class="screen dim" aria-labelledby="profile-title" hidden>
+    <div class="dialog profile">
+      <header class="profile-head">
+        <h2 id="profile-title" class="screen-title">Můj profil</h2>
+        <button id="btn-profile-close" class="btn-mini" type="button" aria-label="Zpět">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+        </button>
+      </header>
+      <div id="pf-overview" class="profile-left">
+        <span class="rank-emblem big" id="pf-emblem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 3.6 5v6.2c0 5.3 3.6 9.6 8.4 11 4.8-1.4 8.4-5.7 8.4-11V5z"/><path class="st" d="m12 6.6 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z"/></svg></span>
+        <p id="pf-rank" class="pf-rank">Nováček</p>
+        <p class="pf-tro"><svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h3v2.5a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.6V17h3v3H8v-3h3v-2.4A5 5 0 0 1 8.4 11.5H8a4 4 0 0 1-4-4V5h3zm0 4H6v.5a2 2 0 0 0 1.2 1.8zm10 0v2.3A2 2 0 0 0 18 7.5V7z"/></svg><b id="pf-tro">0</b></p>
+        <span class="rw-bar wide"><i id="pf-bar"></i></span>
+        <p id="pf-next" class="pf-next"></p>
+        <p id="pf-place" class="pf-place" hidden></p>
+      </div>
+      <div id="pf-details" class="profile-right">
+        <div id="pf-stats" class="pf-stats"></div>
+        <div id="pf-ladder" class="pf-ladder" aria-label="Ligy"></div>
+      </div>
+      <div class="profile-actions">
+        <form id="profile-name-form" class="profile-name-form">
+          <label class="field" for="profile-nick">
+            <span>Přezdívka</span>
+            <input id="profile-nick" type="text" maxlength="12" autocomplete="nickname" spellcheck="false" required aria-describedby="pf-hint">
+          </label>
+          <button id="btn-profile-save" class="btn-play" type="submit">Uložit</button>
+          <p id="pf-hint">Přezdívka a statistiky budou vidět v žebříčku.</p>
+        </form>
+        <button id="btn-friend" class="btn-game green" type="button" hidden>Přidat do přátel</button>
+        <p id="pf-status" class="status" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <p id="version" class="version" aria-hidden="true"></p>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="rotate" class="rotate-screen" hidden>
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4"/><path d="M14 48a20 20 0 0 0 30 6M44 54l1-7-7 1"/></svg>
+    <p>Otoč telefon na šířku</p>
+  </div>
+  <noscript><p class="noscript">Hra potřebuje zapnutý JavaScript.</p></noscript>
+</div>
+<!-- HRA:END -->
+<script src="js/config.js?v=1.33"></script>
+<script src="js/audio.js?v=1.33"></script>
+<script src="js/input.js?v=1.33"></script>
+<script src="js/ai.js?v=1.33"></script>
+<script src="js/physics.js?v=1.33"></script>
+<script src="js/render.js?v=1.33"></script>
+<script src="js/penalty.js?v=1.33"></script>
+<script src="js/net.js?v=1.33"></script>
+<script src="js/social.js?v=1.33"></script>
+<script src="js/lobby.js?v=1.33"></script>
+<script src="js/trailer.js?v=1.33"></script>
+<script src="js/main.js?v=1.33"></script>
+</body>
+</html>
