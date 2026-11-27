@@ -3588,7 +3588,7 @@ function boot() {
 const Updater = {
   busy: false,
   init() {
-    if (!/^https?:$/.test(location.protocol) || !/github\.io$/.test(location.hostname)) return;
+    if (!/^https?:$/.test(location.protocol) || !/(github\.io|up\.railway\.app)$/.test(location.hostname)) return;
     this.check();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
     setInterval(() => this.check(), 5 * 60 * 1000);

@@ -91,7 +91,7 @@ const duoAvailable = (i) => !!DUO_TEAMS[i] && (!DUO_TEAMS[i].locked || Unlocks.h
 const GAME_VERSION = '0.1';
 
 // Veřejná adresa hry (GitHub Pages) – online tam funguje bez účtu na claude.ai.
-const PUBLIC_URL = 'https://sygnalai.github.io/Game-Basktt/';
+const PUBLIC_URL = 'https://basket67-production.up.railway.app/';
 
 // Prázdná hodnota používá API serveru hry. Na GitHub Pages sem patří veřejná HTTPS adresa API s koncovým lomítkem.
 const SOCIAL_API = '';

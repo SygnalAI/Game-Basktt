@@ -68,18 +68,19 @@ Pro testy: `window.HLAVOUNI_NET = 'bc'` (BroadcastChannel mezi panely), `window.
 
 ## Zveřejnění
 
-### GitHub Pages (hra)
+Hra běží na **https://basket67-production.up.railway.app/** (Railway: hra i žebříček v jedné službě, nasazuje se automaticky z větve `claude/sharp-hopper-xp7m6u`, databáze je na volume `/data`).
+
+### GitHub Pages (volitelně)
 
 1. Repozitář musí být veřejný (nebo organizace s placeným plánem): *Settings → General → Change visibility*.
 2. *Settings → Pages → Build and deployment*: **Deploy from a branch**, větev `main` (nebo vývojová větev), složka **/ (root)**.
 3. Hra poběží na `https://sygnalai.github.io/Game-Basktt/`.
 
-### Railway (žebříček)
+### Railway (hra + žebříček)
 
-1. Nový projekt z tohoto repozitáře. Railway sestaví `Dockerfile`, `railway.toml` hlídá `/api/social/leaderboard`.
-2. Přidej **Volume** s přípojným bodem `/data` a nech jednu instanci.
-3. Proměnná `BASKET67_WEB_ORIGIN=https://sygnalai.github.io`.
-4. Veřejnou HTTPS adresu služby zapiš do `SOCIAL_API` v `js/config.js` (s cestou `/api/social/`).
+1. Projekt z tohoto repozitáře, služba spouští `node server.mjs` (`npm start`).
+2. **Volume** s přípojným bodem `/data` a proměnná `BASKET67_DATA_DIR=/data`, jedna instance.
+3. Když hra běží jinde (např. GitHub Pages), nastav na serveru `BASKET67_WEB_ORIGIN` na její adresu a do `SOCIAL_API` v `js/config.js` adresu Railway s cestou `/api/social/`.
 
 ## Struktura
 
