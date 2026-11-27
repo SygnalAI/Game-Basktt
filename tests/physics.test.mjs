@@ -99,3 +99,95 @@ test('zablokovaný koš nepustí', () => {
   simulate(g, m, 1.5, 'freeze');
   assert.deepEqual([...m.score], [0, 0]);
 });
+
+// Člověk (tým 0, útočí na pravý koš) a nehybný soupeř (tým 1).
+function humanMatch(g, { x = 700, oppX = 200, onEvent } = {}) {
+  const m = makeMatch(g, { players: [{ char: 'peli', team: 0, ctrl: 'p1' }, { char: 'toma', team: 1, ctrl: 'idle' }], onEvent });
+  m.players[0].place(x);
+  m.players[1].place(oppX);
+  m.ball.held = false;
+  return m;
+}
+function ballInHands(m, p) {
+  const b = m.ball;
+  b.x = p.x + p.dir * 40;
+  b.y = p.y - 6;
+  b.vx = 0;
+  b.vy = 0;
+}
+function press(g, what) {
+  g.ctx.__intent[0] = { [what]: true, once: true };
+}
+function shotRate(x, trials, what = 'kick') {
+  const g = loadGame();
+  let made = 0;
+  for (let i = 0; i < trials; i++) {
+    const m = humanMatch(g, { x });
+    ballInHands(m, m.players[0]);
+    press(g, what);
+    if (what === 'super') m.players[0].superCharge = 1;
+    simulate(g, m, 3, 'play', () => m.score[0] === 0);
+    if (m.score[0] > 0) made++;
+  }
+  return made / trials;
+}
+
+test('hod ze středu trefí koš často', () => {
+  const r = shotRate(700, 40);
+  assert.ok(r >= 0.55, `úspěšnost ${r}`);
+});
+
+test('trojka je těžší, ale jde dát', () => {
+  const g = loadGame();
+  const x = g.ev('hoopX(1) - THREE_D - 40');
+  const r3 = shotRate(x, 40), r2 = shotRate(g.ev('hoopX(1) - 220'), 40);
+  assert.ok(r3 >= 0.25, `trojky ${r3}`);
+  assert.ok(r3 < r2, `trojky ${r3} vs dvojky ${r2}`);
+});
+
+test('kutálející se míč jde hodit', () => {
+  const g = loadGame();
+  const m = humanMatch(g, { x: 600 });
+  const p = m.players[0], b = m.ball;
+  b.x = p.x + 60;
+  b.y = g.ev('GROUND_Y') - b.r;
+  b.vx = -80;
+  press(g, 'kick');
+  let up = false;
+  simulate(g, m, 0.6, 'play', () => { if (b.vy < -300) up = true; return !up; });
+  assert.ok(up, 'míč se nezvedl');
+});
+
+test('smeč dá 2 body', () => {
+  const g = loadGame();
+  const ev = [];
+  const m = humanMatch(g, { x: g.ev('hoopX(1) - 70'), onEvent: (k, a) => ev.push([k, a]) });
+  const p = m.players[0];
+  p.onGround = false;
+  p.y = g.ev('HOOP_Y') + 20;
+  p.vy = -100;
+  ballInHands(m, p);
+  press(g, 'kick');
+  simulate(g, m, 1.2, 'play', () => m.score[0] === 0);
+  assert.deepEqual([...m.score], [2, 0]);
+  assert.equal(ev.find(([k]) => k === 'goal')[1].how, 'dunk');
+});
+
+test('Superhod srazí soupeře, který vyskočí do cesty', () => {
+  const g = loadGame();
+  const m = humanMatch(g, { x: 600, oppX: 720 });
+  const p = m.players[0], o = m.players[1];
+  o.onGround = false;
+  o.y = 330;
+  o.vy = -200;
+  p.superCharge = 1;
+  ballInHands(m, p);
+  press(g, 'super');
+  simulate(g, m, 1);
+  assert.ok(m.players[1].stunT > 0 || m.players[1].spin !== 0 || m.players[1].knockDir !== 0, 'soupeř nebyl sražen');
+});
+
+test('Superhod bez soupeře může dát koš', () => {
+  const r = shotRate(700, 20, 'super');
+  assert.ok(r >= 0.4, `úspěšnost ${r}`);
+});

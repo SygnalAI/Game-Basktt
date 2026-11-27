@@ -28,6 +28,9 @@ class Ball {
     this.swished = false;
     this.fromX = x;       // odkud šel poslední dotek (trojka / dvojka)
     this.scoredSide = -1; // koš, kterým míč právě propadl (aby se nepočítal dvakrát)
+    this.flyT = 0;        // hozený míč letí bez odporu vzduchu (aby doletěl, kam hráč mířil)
+    this.ignoreP = null;  // střelec se míče chvíli po hodu nedotkne
+    this.ignoreT = 0;
     this.idle = 0;
     this.stuck = 0;
     this.stale = 0;
@@ -400,9 +403,11 @@ class Match {
       if (pen) continue; // při penaltě o zákroku rozhoduje hra (volba brankáře)
       // střelec se trojky nedotkne; co projde košem, propadne do brány
       if (b.basketT > 0 && (b.lastTouch === p || b.swished)) continue;
+      if (b.ignoreT > 0 && b.ignoreP === p) continue;
       if (this.ballVsPlayer(p)) {
         this.touchAt[p.team] = this.playT;
-        if (b.lastTouch === p) b.fromX = p.x;
+        if (b.lastTouch === p && b.lastHow !== 'throw' && b.lastHow !== 'super' && b.lastHow !== 'dunk') b.fromX = p.x;
+        if (b.lastTouch !== b.ignoreP || b.lastHow === 'head') b.flyT = 0;
         if (b.basketT > 0) {
           b.basketT = 0; // obránce trojku vyrazil
           this.onEvent('unbasket', { x: b.x, y: b.y });
@@ -501,7 +506,7 @@ class Match {
       // člověk zmáčkl kop o chvilku dřív: počkat, až míč doletí do dosahu (max 0,18 s)
       if (it.kick && !(p.kickBuf > 0) && p.isHuman && this.ballComing(p)) p.kickBuf = 0.18;
       let wait = false;
-      if (p.kickBuf > 0 && !this.inKickZone(p, this.ball)) {
+      if (p.kickBuf > 0 && !this.inHandZone(p, this.ball)) {
         p.kickBuf -= dt;
         wait = p.kickBuf > 0;
       }
@@ -739,9 +744,11 @@ class Match {
       }
     }
     if (b.basketT > 0) b.basketT = Math.max(0, b.basketT - dt);
+    if (b.ignoreT > 0) b.ignoreT = Math.max(0, b.ignoreT - dt);
+    if (b.flyT > 0) b.flyT = Math.max(0, b.flyT - dt);
     const py0 = b.y;
     b.vy += PHYS.ballGravity * dt;
-    if (b.basketT <= 0) {
+    if (b.basketT <= 0 && b.flyT <= 0) {
       const drag = 1 - PHYS.airDrag * dt;
       b.vx *= drag;
       b.vy *= drag;
@@ -840,7 +847,7 @@ class Match {
     // superstřela soupeře srazí a letí dál
     if (b.superT > 0 && b.superBy >= 0 && this.players[b.superBy] && this.players[b.superBy].team !== p.team) {
       for (const [cx, cy, cr] of [[p.x, p.y, p.R], [p.x - p.dir, p.y + p.R + PHYS.bodyOff, PHYS.bodyR]]) {
-        const dx = p.x - b.x, rr = cr + b.r;
+        const dx = p.x - b.x, rr = cr + b.r + 16; // ohnivá stopa zasáhne i kousek vedle
         if ((b.x - cx) ** 2 + (b.y - cy) ** 2 >= rr * rr) continue;
         if (p.stunT > 0) break; // už letí
         const dir = Math.sign(b.vx) || (dx > 0 ? 1 : -1);
@@ -876,8 +883,8 @@ class Match {
       const f = p.footAt(s, this._f);
       const dx = b.x - f.x, dy = b.y - f.y, rr = PHYS.footR + PHYS.kickReach + b.r;
       // shovívavý zásah: kopačka, nebo míč kousek před hráčem (od brady k trávníku)
-      if (dx * dx + dy * dy < rr * rr || this.inKickZone(p, b)) {
-        this.doKick(p, s, f);
+      if (dx * dx + dy * dy < rr * rr || this.inHandZone(p, b)) {
+        this.doKick(p);
         touch = true;
       }
     }
@@ -912,76 +919,89 @@ class Match {
     return touch;
   }
 
-  doKick(p, s, f) {
+  doKick(p) {
     const b = this.ball;
     p.superCharge = Math.min(1, p.superCharge + 0.06);
-    if (p.superKick) {
-      p.superKick = false;
-      const el = ((8 + 14 * s) * Math.PI) / 180;
-      b.vx = p.dir * Math.cos(el) * PHYS.superSpeed;
-      b.vy = -Math.sin(el) * PHYS.superSpeed;
-      b.superT = 1.4;
-      b.superBy = this.players.indexOf(p);
-      p.kickHit = true;
+    p.kickHit = true;
+    const side = 1 - p.team, hx = hoopX(side);
+    // Smeč: hráč ve výskoku u koše soupeře vrazí míč shora do obroučky.
+    if (!p.onGround && Math.abs(p.x - hx) < 110 && p.y - p.R < HOOP_Y + 40 && !p.superKick) {
+      b.x = hx;
+      b.y = HOOP_Y - b.r - RIM_R - 4;
+      b.vx = 0;
+      b.vy = 700;
+      b.flyT = 0;
       b.lastTouch = p;
-      b.lastHow = 'super';
-      this.onEvent('super', { x: b.x, y: b.y, dir: p.dir, idx: b.superBy });
+      b.lastHow = 'dunk';
+      b.fromX = p.x;
+      b.ignoreP = p;
+      b.ignoreT = 0.4;
+      p.shootT = 0.4;
+      p.vx *= 0.3;
+      this.onEvent('kick', { x: b.x, y: b.y, dir: p.dir, power: 1.2 });
+      this.onEvent('dunk', { idx: this.players.indexOf(p), side, x: hx, y: HOOP_Y });
       return;
     }
-    let deg = 24 + 34 * s; // pozdní zásah = vyšší lob
-    // Soupeř stojí těsně před míčem: kop ho přeloží obloučkem (jinak by se míč
-    // jen odrážel mezi dvěma hráči).
-    const close = this.players.some((q) => q.team !== p.team && (q.x - p.x) * p.dir > 0
-      && (q.x - p.x) * p.dir < 2 * p.R + 45 * PS && Math.abs(q.y - p.y) < 70 * PS);
-    const run = Math.max(0, p.vx * p.dir);
-    const power = (PHYS.kickSpeed * rand(0.94, 1.02) + run * 0.3) * (p.primeT > 0 ? PRIME_KICK : 1);
-    if (close) deg = Math.max(deg, 63);
-    else deg = this.aimAssist(p, deg, power);
-    const el = (deg * Math.PI) / 180;
-    b.vx = p.dir * Math.cos(el) * power;
-    b.vy = -Math.sin(el) * power + Math.min(0, p.vy) * 0.25;
-    // míč vysunout před kopačku
-    const dx = b.x - f.x, dy = b.y - f.y, d = Math.hypot(dx, dy) || 1, rr = PHYS.footR + b.r + 1;
-    if (d < rr) {
-      b.x = f.x + (dx / d) * rr;
-      b.y = f.y + (dy / d) * rr;
+    const sup = p.superKick;
+    p.superKick = false;
+    this.throwBall(p, sup);
+    if (sup) {
+      b.superT = 1.4;
+      b.superBy = this.players.indexOf(p);
+      b.lastHow = 'super';
+      this.onEvent('super', { x: b.x, y: b.y, dir: p.dir, idx: b.superBy });
+    } else {
+      this.onEvent('kick', { x: b.x, y: b.y, dir: p.dir, power: 1 });
     }
-    p.kickHit = true;
+  }
+
+  // Hod: míč z rukou letí obloukem do koše soupeře. Člověk míří trochu nepřesně
+  // (čím dál, tím víc), počítač podle obtížnosti. Superhod letí plošeji a rychleji.
+  throwBall(p, sup) {
+    const b = this.ball, side = 1 - p.team, hx = hoopX(side);
+    // míč do rukou nad hlavu (před obličej)
+    b.x = clamp(p.x + p.dir * p.R * 0.55, b.r, W - b.r);
+    b.y = Math.max(b.r, p.y - p.R - b.r + 4);
+    const D = Math.abs(hx - b.x);
+    const three = Math.abs(hx - p.x) >= THREE_D;
+    let sig;
+    if (p.isHuman) sig = 7 + 0.035 * D;
+    else sig = (AI_LEVELS[this.level].err * 0.5 + 4) * (0.5 + D / 800);
+    if (three) sig *= 1.45;
+    if (p.primeT > 0) sig *= 0.6;
+    if (sup) sig *= 0.9;
+    const err = (rand(-1, 1) + rand(-1, 1)) * 0.5 * sig * 1.7;
+    const tx = hx + err, ty = HOOP_Y - 4;
+    const g = PHYS.ballGravity;
+    // vrchol oblouku nad obroučkou, aby míč padal do koše shora
+    const lift = sup ? 55 + 0.06 * D : 70 + 0.22 * D;
+    const apex = Math.max(b.r + 4, Math.min(b.y, ty) - lift);
+    const up = b.y - apex, down = ty - apex;
+    const t1 = Math.sqrt((2 * up) / g), t2 = Math.sqrt((2 * down) / g);
+    b.vy = -Math.sqrt(2 * g * up);
+    b.vx = (tx - b.x) / (t1 + t2);
+    b.flyT = t1 + t2 + 0.15;
+    b.ignoreP = p;
+    b.ignoreT = 0.22;
     b.lastTouch = p;
-    b.lastHow = 'kick';
-    this.onEvent('kick', { x: b.x, y: b.y, dir: p.dir, power: clamp(power / PHYS.kickSpeed, 0.6, 1.2) });
+    b.lastHow = 'throw';
+    b.fromX = p.x;
+    p.shootT = 0.35;
   }
 
-  // Míč je před hráčem v dosahu kopu (od výšky hlavy k trávníku).
-  inKickZone(p, b) {
+  // Míč je v dosahu rukou: od palubovky až kousek nad hlavu, před hráčem (i těsně za ním).
+  inHandZone(p, b) {
     const fx = (b.x - p.x) * p.dir;
-    return fx > -4 && fx < p.R + 62 * PS && b.y > p.y - p.R * 0.15 && b.y < GROUND_Y;
+    return fx > -p.R * 0.5 && fx < p.R + 62 * PS && b.y > p.y - p.R * 1.6 && b.y < GROUND_Y;
   }
 
-  // Míč je kousek před hráčem a blíží se (kop má smysl chvilku počkat).
+  // Míč je kousek před hráčem a blíží se (hod má smysl chvilku počkat).
   ballComing(p) {
     const b = this.ball;
     const fx = (b.x - p.x) * p.dir;
     if (fx < p.R + 62 * PS || fx > p.R + 230 * PS) return false;
-    if (b.y < p.y - p.R * 1.2) return false;
+    if (b.y < p.y - p.R * 1.8) return false;
     return (b.vx - p.vx) * p.dir < -40;
-  }
-
-  // Pomoc s mířením (jen lidé): kop směrem na bránu soupeře se natočí tak,
-  // aby míč letěl pod břevno, místo aby přeletěl nebo zapíchl do trávníku.
-  aimAssist(p, deg, power) {
-    if (!p.isHuman) return deg;
-    const b = this.ball;
-    const line = p.team === 0 ? W - GOAL_W + 12 : GOAL_W - 12;
-    const D = (line - b.x) * p.dir;
-    if (D < 60 || D > 860) return deg;
-    const g = PHYS.ballGravity, v = power;
-    const h = b.y - (BAR_Y + GROUND_Y) / 2 - 18; // cíl: kousek nad středem brány
-    const disc = v ** 4 - g * (g * D * D + 2 * h * v * v);
-    if (disc < 0) return deg;
-    const th = (Math.atan((v * v - Math.sqrt(disc)) / (g * D)) * 180) / Math.PI;
-    if (th < -12 || th > 62) return deg;
-    return lerp(deg, th, 0.7);
   }
 
   // Míč zaklíněný mezi hráčem a trávníkem/stěnou – ustoupí hráč.

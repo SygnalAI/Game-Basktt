@@ -1573,8 +1573,9 @@ const Renderer = {
     }
     // kresba je v základních rozměrech, na hřišti se zvětší o PS
     const T = teams[p.team], L = p.look, R = p.R / PS, F = p.F / PS;
-    const kicking = p.kickT >= 0;
-    const s = p.kickS();
+    // Hod: během nápřahu ruce sahají pro míč, po hodu jsou nahoře (nohy nekopou).
+    const reaching = p.kickT >= 0 && !(p.shootT > 0);
+    const kicking = false, s = 0;
     const air = !p.onGround;
     const run = air ? 0 : Math.min(1, Math.abs(p.vx) / 260);
     const ph = p.runPhase;
@@ -1624,12 +1625,12 @@ const Renderer = {
     } else if (p.mood < 0) {
       aBack = -0.05;
       aFront = 0.08;
+    } else if (reaching) {
+      aBack = 1.05;
+      aFront = 1.35;
     } else if (air) {
       aBack = -1.4;
       aFront = 1.5;
-    } else if (kicking) {
-      aBack = -0.9;
-      aFront = 0.9;
     } else {
       aBack = 0.12 - Math.sin(ph) * 0.8 * run;
       aFront = 0.12 + Math.sin(ph) * 0.8 * run;
