@@ -88,7 +88,7 @@ const DUO_TEAMS = [
 const duoAvailable = (i) => !!DUO_TEAMS[i] && (!DUO_TEAMS[i].locked || Unlocks.has(DUO_TEAMS[i].locked));
 
 // Verze hry (vidět dole v menu, aby šlo poznat, jestli už běží nejnovější).
-const GAME_VERSION = '0.1';
+const GAME_VERSION = '0.2';
 
 // Veřejná adresa hry (GitHub Pages) – online tam funguje bez účtu na claude.ai.
 const PUBLIC_URL = 'https://basket67-production.up.railway.app/';
@@ -162,7 +162,8 @@ const Unlocks = {
   get() {
     try {
       const o = JSON.parse(localStorage.getItem(UNLOCK_KEY));
-      if (!o || typeof o !== 'object') return {};
+      if (!o || typeof o !== 'object') return { story: true }; // Příběh je otevřený všem
+      o.story = true; // Příběh je otevřený všem (bez kódu)
       // starší verze: zlatý dres = skin Moncler-Jenda
       if (o.gold) o.moncler = true;
       if (o.goldOn || o.skinOn) o['on.moncler'] = true;

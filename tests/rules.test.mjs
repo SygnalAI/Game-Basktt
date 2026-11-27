@@ -36,3 +36,11 @@ test('příběh a úkoly počítají body místo gólů', () => {
   assert.equal(ev("TASKS.find((t) => t.id === 'bikini').goal"), 35);
   assert.equal(ev("TASKS.find((t) => t.id === 'michael').goal"), 75);
 });
+
+test('Příběh je otevřený všem bez kódu', () => {
+  const { ev } = loadGame();
+  assert.equal(ev("Unlocks.has('story')"), true);
+  assert.equal(ev("Unlocks.has('pav')"), false); // odměny se dál odemykají hraním
+  ev("localStorage.setItem(UNLOCK_KEY, JSON.stringify({ milan: true }))");
+  assert.equal(ev("Unlocks.has('story')"), true);
+});

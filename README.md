@@ -54,7 +54,7 @@ Dvojice pro 2 v 2: Nelcis & Majda, Marsal & Durcado, Tóma & Peli, Bémič & Kik
 
 ## Příběh a úkoly
 
-Příběh má 10 zápasů proti počítači, každý s úkolem v bodech (např. *Vyhraj o 5 bodů*, *Vyhraj a soupeř dá nejvýš 6 bodů*, boss Milan *o 12 bodů*). Odměny: skin Moncler-Jenda (5. úroveň) a dvojice Tlustej páv & Suli (10. úroveň). Odemyká se kódem jako ve FIFA67.
+Příběh má 10 zápasů proti počítači, každý s úkolem v bodech (např. *Vyhraj o 5 bodů*, *Vyhraj a soupeř dá nejvýš 6 bodů*, boss Milan *o 12 bodů*). Odměny: skin Moncler-Jenda (5. úroveň) a dvojice Tlustej páv & Suli (10. úroveň). Příběh je otevřený všem hned, bez kódu (úrovně se odemykají postupně). Kód z FIFA67 dál odemkne všechno najednou.
 
 Úkoly: odehraj 15 zápasů (Milan), dej 35 bodů v jednom zápase (Kiki v bikinách), dej 75 bodů za Bémiče (Michael Bémič).
 
@@ -100,4 +100,5 @@ docs/superpowers/          návrh a plán převodu z FIFA67
 
 ## Verze
 
+- 0.2 – Příběh otevřený všem bez kódu, přísnější chytání míče (ne pod hráčem, ve výskoku jen od pasu nahoru)
 - 0.1 – první verze BASKET67: koše, hody, smeče, trojky, čtvrtiny, trestné hody, počítač hraje basket.
