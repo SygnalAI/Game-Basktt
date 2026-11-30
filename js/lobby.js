@@ -346,7 +346,7 @@ const LobbyUI = {
       // jak je kamarád připojený (pro případné hledání potíží)
       const kind = Online.t && Online.t.kind;
       if (ctx.mode === 'guest' && kind) {
-        const via = kind.includes('relay') ? 'spojení přes server' : kind === 'peer' ? 'přímé spojení' : '';
+        const via = kind === 'server' || kind.includes('relay') ? 'spojení přes server' : kind === 'peer' ? 'přímé spojení' : '';
         if (via) el.members.appendChild(this.el2('li', 'member via', via));
       }
     }

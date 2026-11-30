@@ -88,7 +88,7 @@ const DUO_TEAMS = [
 const duoAvailable = (i) => !!DUO_TEAMS[i] && (!DUO_TEAMS[i].locked || Unlocks.has(DUO_TEAMS[i].locked));
 
 // Verze hry (vidět dole v menu, aby šlo poznat, jestli už běží nejnovější).
-const GAME_VERSION = '0.2';
+const GAME_VERSION = '0.3';
 
 // Veřejná adresa hry (GitHub Pages) – online tam funguje bez účtu na claude.ai.
 const PUBLIC_URL = 'https://basket67-production.up.railway.app/';
@@ -111,7 +111,7 @@ const ROSTER = [
   { id: 'jenda', name: 'Jenda', num: 21, skin: '#f0c7a6', hair: 'shaggy', hairColor: '#5c3d22', hairDark: '#2b190b', hairLight: '#8f6844', eyes: '#5e4a33', brow: '#3a2614', lid: 0.32, browW: 3.4, mouth: 'smirk' },
   // odemkne se v příběhu (úroveň 10)
   { id: 'pav', name: 'Tlustej páv', short: 'Páv', num: 99, skin: '#efc3a0', hair: 'side', hairColor: '#b8975c', hairDark: '#6f5428', hairLight: '#e6cd96', eyes: '#4a3424', brow: '#8a6a3a', chub: 1.75, beard: true, lid: 0.1, locked: 'pav' },
-  { id: 'sully', name: 'Suli', girl: true, num: 17, skin: '#f3cfb4', hair: 'longhair', fringe: 'curtain', wavy: true, hairColor: '#f3dc96', hairDark: '#b08f45', hairLight: '#fffae0', eyes: '#3d6f8f', brow: '#b3924f', accent: '#7ee8d8', curvy: true, flashPose: true, locked: 'pav' },
+  { id: 'sully', name: 'Suli', girl: true, num: 17, skin: '#f3cfb4', hair: 'longhair', fringe: 'curtain', wavy: true, hairColor: '#f3dc96', hairDark: '#b08f45', hairLight: '#fffae0', eyes: '#3d6f8f', brow: '#b3924f', accent: '#7ee8d8', curvy: true, flashPose: true, locked: 'pav', alsoUnlock: 'sully' },
   // boss příběhu, jako hráč se odemkne úkolem (15 odehraných zápasů)
   { id: 'milan', name: 'Milan', num: 90, skin: '#f1c2a0', hair: 'receding', hairColor: '#c9a66a', hairDark: '#8a6a34', hairLight: '#ecd39c', eyes: '#86a0b4', brow: '#a8895a', lid: 0.24, browW: 3.4, mouth: 'flat', stubble: true, locked: 'milan', kit: { color: '#25282f', dark: '#121419', light: '#ffd23f' } },
 ];
@@ -182,8 +182,8 @@ const Unlocks = {
     try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(o)); } catch (e) { /* nevadí */ }
   },
 };
-// Postava je k dispozici (zamčené až po odemčení).
-const charAvailable = (c) => !c.locked || Unlocks.has(c.locked);
+// Postava je k dispozici (zamčené až po odemčení; některé jdou odemknout i vlastním kódem).
+const charAvailable = (c) => !c.locked || Unlocks.has(c.locked) || (!!c.alsoUnlock && Unlocks.has(c.alsoUnlock));
 // Postava se ukáže ve výběru (boss jen když už je odemčený).
 const charListed = (c) => !c.hidden || charAvailable(c);
 const MONCLER_KIT = { name: 'MONCLER-JENDA', short: 'Moncler-Jenda', color: '#f7f8fa', dark: '#cfd5de', light: '#1c2230', num: '#1c2230' };
@@ -265,6 +265,7 @@ const Tasks = {
 // Příběh: 10 úrovní, každá jeden zápas 1 v 1. Odemyká se kódem (uložen jen hash).
 const STORY_CODE = 'a693ac71';
 const MASTER_CODE = '42369a8e'; // odemkne úplně všechno
+const SULI_CODE = 'a3c0f315'; // odemkne jen Suli
 function codeHash(s) {
   let h = 0x811c9dc5;
   for (const ch of s) {

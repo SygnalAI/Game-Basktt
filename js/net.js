@@ -9,7 +9,9 @@
  * Přenos podle toho, kde hra běží:
  *  - na claude.ai: schopnost artifactu `room` (kamarádi musí být přihlášení
  *    a mít k artifactu přístup),
- *  - jinde (např. GitHub Pages): přímé spojení PeerJS (WebRTC); když nejde
+ *  - se serverem hry (Railway, `node server.mjs`): místnost na serveru přes
+ *    WebSocket (/api/room/KÓD),
+ *  - bez serveru (např. GitHub Pages bez SOCIAL_API): přímé spojení PeerJS (WebRTC); když nejde
  *    (mobilní data, přísné NAT), záložní přenos přes veřejný MQTT server
  *    (WebSocket), který projde téměř každou sítí,
  *  - testy: BroadcastChannel mezi panely jednoho prohlížeče.
@@ -71,6 +73,127 @@ async function openRoomTransport(room, code) {
     close() {
       unsub();
       r.leave().catch(() => {});
+    },
+  };
+}
+
+/* ---------- přenos přes server hry (WebSocket) ---------- */
+
+// Adresa místností: server hry na stejné adrese, nebo server z SOCIAL_API (hra na GitHub Pages).
+function roomUrl(code, asHost) {
+  if (window.HLAVOUNI_ROOM === false) return null; // testy: bez serveru
+  let base;
+  try {
+    base = new URL(SOCIAL_API || '/', document.baseURI);
+  } catch (e) {
+    return null;
+  }
+  if (base.protocol !== 'http:' && base.protocol !== 'https:') return null;
+  const url = new URL('/api/room/' + code + '?role=' + (asHost ? 'host' : 'guest'), base.origin);
+  url.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.href;
+}
+
+// Chyba `server` znamená, že server hry tu není (zkusí se veřejné přenosy).
+function serverMissing() {
+  const e = new Error('network');
+  e.server = false;
+  return e;
+}
+
+async function openServerTransport(code, asHost) {
+  const url = roomUrl(code, asHost);
+  if (!url || !('WebSocket' in window)) throw serverMissing();
+  const ws = new WebSocket(url);
+  const mine = {};
+  const others = new Map(); // id -> presence
+  const subs = new Set();
+  let me = '', alive = true;
+  const list = () => [{ peer: me, presence: mine, isMe: true }]
+    .concat([...others].map(([id, presence]) => ({ peer: id, presence, isMe: false })));
+  const notify = () => {
+    const l = list();
+    subs.forEach((fn) => fn(l));
+  };
+  await new Promise((resolve, reject) => {
+    const t = setTimeout(() => {
+      try { ws.close(); } catch (e) { /* nevadí */ }
+      reject(serverMissing());
+    }, 5000);
+    ws.onmessage = (ev) => {
+      let d;
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (!d) return;
+      if (d.t === 'hi' && typeof d.id === 'string') {
+        clearTimeout(t);
+        me = d.id;
+        for (const o of Array.isArray(d.peers) ? d.peers : []) {
+          if (o && typeof o.id === 'string' && o.p && typeof o.p === 'object') others.set(o.id, o.p);
+        }
+        resolve();
+        return;
+      }
+      if (d.t === 'taken' || d.t === 'notfound' || d.t === 'full') {
+        clearTimeout(t);
+        const e = new Error(d.t);
+        if (d.t === 'taken') e.type = 'unavailable-id'; // kód hry už má jiný hostitel
+        reject(e);
+      }
+    };
+    ws.onclose = () => {
+      clearTimeout(t);
+      reject(serverMissing());
+    };
+  });
+  ws.onmessage = (ev) => {
+    let d;
+    try { d = JSON.parse(ev.data); } catch (e) { return; }
+    if (!d || typeof d.id !== 'string' || d.id === me) return;
+    if (d.bye) {
+      if (others.delete(d.id)) notify();
+      return;
+    }
+    if (!d.p || typeof d.p !== 'object') return;
+    others.set(d.id, d.p);
+    notify();
+  };
+  ws.onclose = () => {
+    alive = false;
+    if (others.size) {
+      others.clear();
+      notify();
+    }
+  };
+  let timer = 0;
+  const send = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (alive && ws.readyState === 1) ws.send(JSON.stringify({ p: mine }));
+  };
+  // ozvat se každou sekundu, i když se nic nemění (hostitel tak ví, že kamarád je pořád tady)
+  const beat = setInterval(() => {
+    if (!timer) send();
+  }, 1000);
+  if (others.size) setTimeout(notify, 0);
+  return {
+    kind: 'server',
+    peers: list,
+    onPeers(fn) { subs.add(fn); return () => subs.delete(fn); },
+    setPresence(patch) {
+      for (const k in patch) {
+        if (patch[k] === null) delete mine[k];
+        else mine[k] = patch[k];
+      }
+      // ovládání odeslat hned, ostatní stav nejvýš 40× za sekundu
+      if (patch.in !== undefined) send();
+      else if (!timer) timer = setTimeout(send, 25);
+    },
+    connected: () => alive,
+    close() {
+      clearInterval(beat);
+      clearTimeout(timer);
+      alive = false;
+      try { ws.close(); } catch (e) { /* nevadí */ }
     },
   };
 }
@@ -512,6 +635,7 @@ function openBroadcastTransport(code) {
 const Net = {
   kind: undefined, // undefined = ještě nezjištěno, null = online nejde
   room: null,
+  server: undefined, // server hry: undefined = nezkoušeno, true = funguje, false = není
 
   async detect() {
     if (this.kind !== undefined) return this.kind;
@@ -532,6 +656,19 @@ const Net = {
     const kind = await this.detect();
     if (kind === 'room') return openRoomTransport(this.room, code);
     if (kind === 'peer') {
+      // nejdřív vlastní server hry, veřejné servery jen když tu žádný není
+      if (this.server !== false) {
+        try {
+          const t = await openServerTransport(code, asHost);
+          this.server = true;
+          return t;
+        } catch (e) {
+          if (!(e && e.server === false)) throw e;
+          // server dřív fungoval: nejspíš jen vypadl internet, nehledat jinde
+          if (this.server === true) throw e;
+          this.server = false;
+        }
+      }
       if (asHost) {
         // hostitel: přímé spojení (rezervuje kód hry) + záložní přenos
         const relayP = openRelayTransport(code, true).catch(() => null);
