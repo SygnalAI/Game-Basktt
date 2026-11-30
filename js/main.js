@@ -460,6 +460,10 @@ const Game = {
       Story.save(st);
       return 'all';
     }
+    if (h === SULI_CODE) {
+      Unlocks.set('sully');
+      return 'sully';
+    }
     if (h !== STORY_CODE) return '';
     Unlocks.set('story');
     return 'story';
@@ -2579,6 +2583,9 @@ const UI = {
         Sound.fanfare();
         if (got === 'all') {
           this.toast('Odemčeno úplně všechno! Příběh, skiny, Páv & Suli i Milan.');
+          this.show('home');
+        } else if (got === 'sully') {
+          this.toast('Suli odemčena! Vyber si ji v lobby nebo v Příběhu.');
           this.show('home');
         } else {
           this.toast('Příběh odemčen!');

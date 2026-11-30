@@ -44,3 +44,16 @@ test('Příběh je otevřený všem bez kódu', () => {
   ev("localStorage.setItem(UNLOCK_KEY, JSON.stringify({ milan: true }))");
   assert.equal(ev("Unlocks.has('story')"), true);
 });
+
+test('kód 1717 odemkne jen Suli, Páv zůstane zamčený', () => {
+  const { ev } = loadGame();
+  assert.equal(ev("codeHash('1717')"), ev('SULI_CODE'));
+  const suli = "charAvailable(ROSTER.find((c) => c.id === 'sully'))";
+  const pav = "charAvailable(ROSTER.find((c) => c.id === 'pav'))";
+  assert.equal(ev(suli), false);
+  ev("Unlocks.set('sully')");
+  assert.equal(ev(suli), true);
+  assert.equal(ev(pav), false);
+  ev("Unlocks.set('pav')");
+  assert.equal(ev(pav), true);
+});
