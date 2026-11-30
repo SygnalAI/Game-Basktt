@@ -85,6 +85,7 @@ const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const WS_MAX = 64 * 1024; // největší zpráva od hráče
 const ROOM_MAX = 8; // hostitel + kamarádi
 const ROOM_IDLE = 15_000; // kdo se tak dlouho neozve, je pryč (hra se ozývá každou sekundu)
+const ROOM_GRACE = 3 * 60_000; // jak dlouho místnost čeká na odpojeného hostitele
 
 function wsFrame(opcode, payload) {
   const len = payload.length;
@@ -176,34 +177,63 @@ function wsAccept(req, socket, onText, onClose) {
   return conn;
 }
 
-function createRooms() {
-  const rooms = new Map(); // kód -> { host, members: Set }
+function createRooms({ grace = ROOM_GRACE, log = console.log } = {}) {
+  // kód -> { code, key, hostId, host, hostPresence, members: Set, timer }
+  const rooms = new Map();
   const all = new Set();
   let next = 1;
+  const newId = () => 'r' + (next++).toString(36);
+
+  function closeRoom(room, why) {
+    if (rooms.get(room.code) !== room) return;
+    rooms.delete(room.code);
+    clearTimeout(room.timer);
+    log(`místnost ${room.code}: konec (${why})`);
+    const bye = JSON.stringify({ id: room.hostId, bye: 1 });
+    for (const other of room.members) {
+      if (other === room.host) continue;
+      other.conn.send(bye);
+      other.conn.close();
+    }
+    if (room.host) room.host.conn.close();
+  }
 
   function leave(member) {
     all.delete(member);
-    const room = rooms.get(member.code);
+    const room = member.room;
     if (!room || !room.members.delete(member)) return;
+    if (rooms.get(room.code) !== room) return; // místnost už skončila
+    if (room.host === member) {
+      // hostitel vypadl (telefon usnul, slabý signál): místnost chvíli počká, až se vrátí
+      room.host = null;
+      clearTimeout(room.timer);
+      room.timer = setTimeout(() => closeRoom(room, 'hostitel se nevrátil'), grace);
+      room.timer.unref?.();
+      log(`místnost ${room.code}: hostitel odpojen, čeká se`);
+      return;
+    }
     const bye = JSON.stringify({ id: member.id, bye: 1 });
     for (const other of room.members) other.conn.send(bye);
-    if (room.host === member) {
-      // hostitel odešel: hra končí, kód je zase volný
-      rooms.delete(member.code);
-      for (const other of room.members) other.conn.close();
-    }
   }
 
-  function join(req, socket, code, role) {
-    const member = { id: 'r' + (next++).toString(36), code, presence: null, seen: Date.now(), conn: null };
+  function join(req, socket, code, role, key) {
+    const member = { id: '', room: null, presence: null, seen: Date.now(), conn: null };
     member.conn = wsAccept(req, socket, (text) => {
       member.seen = Date.now();
+      const room = member.room;
+      if (!room) return;
       let msg;
       try { msg = JSON.parse(text); } catch { return; }
+      if (msg && msg.bye === 1) {
+        if (room.host === member) closeRoom(room, 'hostitel ukončil hru');
+        else member.conn.close();
+        return;
+      }
       if (!msg || typeof msg.p !== 'object' || msg.p === null || Array.isArray(msg.p)) return;
       member.presence = msg.p;
+      if (room.host === member) room.hostPresence = msg.p;
       const out = JSON.stringify({ id: member.id, p: msg.p });
-      for (const other of rooms.get(code)?.members || []) {
+      for (const other of room.members) {
         if (other !== member) other.conn.send(out);
       }
     }, () => leave(member));
@@ -211,21 +241,44 @@ function createRooms() {
       socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
       return;
     }
-    let room = rooms.get(code);
     const refuse = (t) => {
+      log(`místnost ${code}: ${role} odmítnut (${t})`);
       member.conn.send(JSON.stringify({ t }));
       member.conn.close();
     };
+    let room = rooms.get(code);
     if (role === 'host') {
-      if (room) return refuse('taken');
-      room = { host: member, members: new Set() };
-      rooms.set(code, room);
+      if (room && room.key !== key) return refuse('taken');
+      if (!room) {
+        room = { code, key, hostId: newId(), host: null, hostPresence: null, members: new Set(), timer: 0 };
+        rooms.set(code, room);
+        log(`místnost ${code}: založena`);
+      } else {
+        // návrat hostitele (stejný klíč): staré spojení nahradit
+        clearTimeout(room.timer);
+        const old = room.host;
+        room.host = null;
+        if (old) {
+          room.members.delete(old);
+          old.room = null;
+          old.conn.close();
+        }
+        log(`místnost ${code}: hostitel zpět`);
+      }
+      member.id = room.hostId;
+      room.host = member;
     } else if (!room) {
       return refuse('notfound');
     } else if (room.members.size >= ROOM_MAX) {
       return refuse('full');
+    } else {
+      member.id = newId();
+      log(`místnost ${code}: kamarád připojen (${room.members.size + 1} spojení)`);
     }
     const peers = [...room.members].filter((m) => m.presence).map((m) => ({ id: m.id, p: m.presence }));
+    // hostitel je zrovna pryč: kamarád dostane jeho poslední stav a počká na něj
+    if (role === 'guest' && !room.host && room.hostPresence) peers.push({ id: room.hostId, p: room.hostPresence });
+    member.room = room;
     room.members.add(member);
     all.add(member);
     member.conn.send(JSON.stringify({ t: 'hi', id: member.id, peers }));
@@ -245,20 +298,22 @@ function createRooms() {
       const url = new URL(req.url, 'http://localhost');
       const match = ROOM_PATH.exec(url.pathname);
       const role = url.searchParams.get('role');
-      if (!match || (role !== 'host' && role !== 'guest')) {
+      const key = url.searchParams.get('key') || '';
+      if (!match || (role !== 'host' && role !== 'guest') || (role === 'host' && !/^[a-z0-9]{8,64}$/.test(key))) {
         socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
         return;
       }
-      join(req, socket, match[1], role);
+      join(req, socket, match[1], role, key);
     },
     close() {
       clearInterval(sweep);
+      for (const room of rooms.values()) clearTimeout(room.timer);
       for (const member of all) member.conn.destroy();
     },
   };
 }
 
-export async function createGameServer({ dataDir = '.basket67', webOrigin = '' } = {}) {
+export async function createGameServer({ dataDir = '.basket67', webOrigin = '', roomGrace = ROOM_GRACE, log = console.log } = {}) {
   await mkdir(dataDir, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'players.sqlite'), { timeout: 5000 });
   db.exec(`
@@ -412,7 +467,7 @@ export async function createGameServer({ dataDir = '.basket67', webOrigin = '' }
       }
     }
   });
-  const rooms = createRooms();
+  const rooms = createRooms({ grace: roomGrace, log });
   server.on('upgrade', (req, socket) => rooms.upgrade(req, socket));
   // server.close() čeká na všechna spojení, místnosti (WebSocket) proto zavřeme hned
   const close = server.close.bind(server);
