@@ -236,12 +236,6 @@ async function openServerTransport(code, asHost) {
   };
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onVisible);
-  // zavřená stránka: dát ostatním hned vědět (ne až po vypršení místnosti)
-  const onHide = (e) => {
-    if (e.persisted || !ws || ws.readyState !== 1) return;
-    try { ws.send(JSON.stringify({ bye: 1 })); } catch (err) { /* nevadí */ }
-  };
-  window.addEventListener('pagehide', onHide);
 
   let first;
   try {
@@ -249,7 +243,6 @@ async function openServerTransport(code, asHost) {
   } catch (e) {
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('online', onVisible);
-    window.removeEventListener('pagehide', onHide);
     throw e;
   }
   attach(first.ws, first.hi);
@@ -280,7 +273,6 @@ async function openServerTransport(code, asHost) {
       clearTimeout(dropTimer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
-      window.removeEventListener('pagehide', onHide);
       if (ws) {
         send();
         try { ws.send(JSON.stringify({ bye: 1 })); } catch (e) { /* nevadí */ }
@@ -765,6 +757,7 @@ const Net = {
           if (e && e.message === 'notfound' && !asHost) {
             // na serveru hra není: hostitel může mít starší verzi nebo jet přes zálohu
             missing = true;
+            if (this.onSearch) this.onSearch();
           } else if (!(e && e.server === false)) {
             throw e;
           } else if (this.server !== true) {

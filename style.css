@@ -84,7 +84,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--chalk); out
 .btn-game.green.on { background: linear-gradient(180deg, #b8f7d8, #6be3a8); }
 .btn-play:hover, .btn-game:hover { filter: brightness(1.06); }
 .btn-play:active, .btn-game:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.3); }
-.btn-game:disabled { filter: grayscale(0.6) brightness(0.8); }
+.btn-game:disabled, .btn-play:disabled { filter: grayscale(0.6) brightness(0.8); }
 .btn-chip {
   display: inline-flex;
   align-items: center;

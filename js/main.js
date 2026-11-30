@@ -196,12 +196,18 @@ const Game = {
   },
 
   async hostCreate(name) {
+    if (this.connecting || Online.active) return;
+    this.connecting = true;
+    UI.onlineBusy(true);
     UI.onlineStatus('Zakládám hru…');
     try {
       await Online.create(name);
     } catch (e) {
       UI.onlineStatus(this.netError(e), true);
       return;
+    } finally {
+      this.connecting = false;
+      UI.onlineBusy(false);
     }
     this.mode = 'host';
     this.lobby = newLobby(this.prefs, 'host');
@@ -215,13 +221,20 @@ const Game = {
       UI.onlineStatus('Kód hry má 4 znaky.', true);
       return;
     }
+    if (this.connecting || Online.active) return;
+    this.connecting = true;
+    UI.onlineBusy(true);
     UI.onlineStatus('Připojuji se ke hře ' + code + '…');
     Net.onFallback = () => UI.onlineStatus('Přímé spojení nejde, zkouším záložní spojení přes server…');
+    Net.onSearch = () => UI.onlineStatus('Hru ' + code + ' na serveru nevidím, hledám ji ještě jinde…');
     try {
       await Online.join(code, name);
     } catch (e) {
       UI.onlineStatus(this.netError(e, code), true);
       return;
+    } finally {
+      this.connecting = false;
+      UI.onlineBusy(false);
     }
     this.mode = 'guest';
     this.lobby = null;
@@ -3039,6 +3052,14 @@ const UI = {
     }
   },
 
+  // Během zakládání a připojování nejde klepnout znovu.
+  onlineBusy(v) {
+    for (const id of ['btn-create', 'btn-join']) {
+      const b = document.getElementById(id);
+      if (b) b.disabled = !!v;
+    }
+  },
+
   onlineStatus(text, error) {
     this.el.status.textContent = text;
     this.el.status.classList.toggle('error', !!error);
@@ -3562,9 +3583,9 @@ function boot() {
     if (document.hidden && Game.mode === 'local') Game.pause();
     if (!document.hidden) syncPlayer();
   });
-  window.addEventListener('pagehide', () => {
-    if (Online.active) Online.leave();
-  });
+  // Pozor: pagehide online hru neukončuje. Telefon ho pošle i při přepnutí do jiné
+  // aplikace (třeba když hostitel posílá kód kamarádovi) a místnost by zmizela.
+  // Hostitele, který opravdu odešel, pozná server sám.
 
   let last = performance.now();
   // jeden snímek hry
