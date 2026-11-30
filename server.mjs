@@ -75,6 +75,189 @@ async function serveAsset(req, res, pathname) {
   else await pipeline(createReadStream(path), res);
 }
 
+/* ---------- online místnosti (WebSocket) ----------
+ * Hostitel založí místnost s kódem hry, kamarádi se do ní připojí. Server jen
+ * přeposílá stav („presence“) každého účastníka ostatním, zápas počítá hostitel.
+ * Díky tomu online nezávisí na veřejných serverech PeerJS ani MQTT.
+ */
+const ROOM_PATH = /^\/api\/room\/([A-Z0-9]{4})$/;
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const WS_MAX = 64 * 1024; // největší zpráva od hráče
+const ROOM_MAX = 8; // hostitel + kamarádi
+const ROOM_IDLE = 15_000; // kdo se tak dlouho neozve, je pryč (hra se ozývá každou sekundu)
+
+function wsFrame(opcode, payload) {
+  const len = payload.length;
+  let head;
+  if (len < 126) {
+    head = Buffer.from([0x80 | opcode, len]);
+  } else if (len < 65536) {
+    head = Buffer.from([0x80 | opcode, 126, len >> 8, len & 255]);
+  } else {
+    head = Buffer.alloc(10);
+    head[0] = 0x80 | opcode;
+    head[1] = 127;
+    head.writeBigUInt64BE(BigInt(len), 2);
+  }
+  return Buffer.concat([head, payload]);
+}
+
+// Spojení WebSocket podle RFC 6455 (jen to, co hra potřebuje): textové zprávy, ping, zavření.
+function wsAccept(req, socket, onText, onClose) {
+  const key = req.headers['sec-websocket-key'];
+  if ((req.headers.upgrade || '').toLowerCase() !== 'websocket' || !key) return null;
+  const accept = createHash('sha1').update(key + WS_GUID).digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+    + `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  socket.setNoDelay(true);
+  let buf = Buffer.alloc(0), parts = [], partLen = 0, open = true;
+  const conn = {
+    send(text) {
+      if (open && socket.writable) socket.write(wsFrame(1, Buffer.from(text)));
+    },
+    close() {
+      if (!open) return;
+      open = false;
+      if (socket.writable) socket.end(wsFrame(8, Buffer.from([0x03, 0xe8])));
+      setTimeout(() => socket.destroy(), 1000).unref();
+      onClose();
+    },
+    destroy() {
+      socket.destroy();
+    },
+  };
+  socket.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (open && buf.length >= 2) {
+      const fin = buf[0] & 0x80, op = buf[0] & 0x0f, masked = buf[1] & 0x80;
+      let len = buf[1] & 127, at = 2;
+      if (len === 126) {
+        if (buf.length < 4) return;
+        len = buf.readUInt16BE(2);
+        at = 4;
+      } else if (len === 127) {
+        if (buf.length < 10) return;
+        const big = buf.readBigUInt64BE(2);
+        len = big > BigInt(WS_MAX) ? WS_MAX + 1 : Number(big);
+        at = 10;
+      }
+      if (!masked || len > WS_MAX || partLen + len > WS_MAX) {
+        conn.close();
+        return;
+      }
+      if (buf.length < at + 4 + len) return;
+      const mask = buf.subarray(at, at + 4);
+      const data = Buffer.from(buf.subarray(at + 4, at + 4 + len));
+      for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
+      buf = buf.subarray(at + 4 + len);
+      if (op === 8) {
+        conn.close();
+      } else if (op === 9) {
+        if (socket.writable) socket.write(wsFrame(10, data));
+      } else if (op === 0 || op === 1 || op === 2) {
+        parts.push(data);
+        partLen += len;
+        if (fin) {
+          const text = Buffer.concat(parts).toString('utf8');
+          parts = [];
+          partLen = 0;
+          onText(text);
+        }
+      }
+    }
+  });
+  socket.on('error', () => socket.destroy());
+  socket.on('close', () => {
+    if (open) {
+      open = false;
+      onClose();
+    }
+  });
+  return conn;
+}
+
+function createRooms() {
+  const rooms = new Map(); // kód -> { host, members: Set }
+  const all = new Set();
+  let next = 1;
+
+  function leave(member) {
+    all.delete(member);
+    const room = rooms.get(member.code);
+    if (!room || !room.members.delete(member)) return;
+    const bye = JSON.stringify({ id: member.id, bye: 1 });
+    for (const other of room.members) other.conn.send(bye);
+    if (room.host === member) {
+      // hostitel odešel: hra končí, kód je zase volný
+      rooms.delete(member.code);
+      for (const other of room.members) other.conn.close();
+    }
+  }
+
+  function join(req, socket, code, role) {
+    const member = { id: 'r' + (next++).toString(36), code, presence: null, seen: Date.now(), conn: null };
+    member.conn = wsAccept(req, socket, (text) => {
+      member.seen = Date.now();
+      let msg;
+      try { msg = JSON.parse(text); } catch { return; }
+      if (!msg || typeof msg.p !== 'object' || msg.p === null || Array.isArray(msg.p)) return;
+      member.presence = msg.p;
+      const out = JSON.stringify({ id: member.id, p: msg.p });
+      for (const other of rooms.get(code)?.members || []) {
+        if (other !== member) other.conn.send(out);
+      }
+    }, () => leave(member));
+    if (!member.conn) {
+      socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+      return;
+    }
+    let room = rooms.get(code);
+    const refuse = (t) => {
+      member.conn.send(JSON.stringify({ t }));
+      member.conn.close();
+    };
+    if (role === 'host') {
+      if (room) return refuse('taken');
+      room = { host: member, members: new Set() };
+      rooms.set(code, room);
+    } else if (!room) {
+      return refuse('notfound');
+    } else if (room.members.size >= ROOM_MAX) {
+      return refuse('full');
+    }
+    const peers = [...room.members].filter((m) => m.presence).map((m) => ({ id: m.id, p: m.presence }));
+    room.members.add(member);
+    all.add(member);
+    member.conn.send(JSON.stringify({ t: 'hi', id: member.id, peers }));
+  }
+
+  // spojení, která se dlouho neozvala (telefon usnul, vypadl signál), zavřít
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const member of all) {
+      if (now - member.seen > ROOM_IDLE) member.conn.close();
+    }
+  }, 5000);
+  sweep.unref();
+
+  return {
+    upgrade(req, socket) {
+      const url = new URL(req.url, 'http://localhost');
+      const match = ROOM_PATH.exec(url.pathname);
+      const role = url.searchParams.get('role');
+      if (!match || (role !== 'host' && role !== 'guest')) {
+        socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+        return;
+      }
+      join(req, socket, match[1], role);
+    },
+    close() {
+      clearInterval(sweep);
+      for (const member of all) member.conn.destroy();
+    },
+  };
+}
+
 export async function createGameServer({ dataDir = '.basket67', webOrigin = '' } = {}) {
   await mkdir(dataDir, { recursive: true });
   const db = new DatabaseSync(join(dataDir, 'players.sqlite'), { timeout: 5000 });
@@ -229,6 +412,14 @@ export async function createGameServer({ dataDir = '.basket67', webOrigin = '' }
       }
     }
   });
+  const rooms = createRooms();
+  server.on('upgrade', (req, socket) => rooms.upgrade(req, socket));
+  // server.close() čeká na všechna spojení, místnosti (WebSocket) proto zavřeme hned
+  const close = server.close.bind(server);
+  server.close = (callback) => {
+    rooms.close();
+    return close(callback);
+  };
   server.once('close', () => db.close());
   return server;
 }

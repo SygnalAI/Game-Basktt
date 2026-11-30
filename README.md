@@ -62,9 +62,9 @@ Za zápasy jsou poháry a ligy jako ve FIFA67 (body se přepočítají tak, aby 
 
 ## Online
 
-Jeden hráč dá *Založit hru* a dostane kód, ostatní dají *Připojit*. Hostitel počítá zápas a posílá stav ostatním (PeerJS / WebRTC, záložně veřejný MQTT přes WebSocket). Místnosti BASKET67 jsou oddělené od FIFA67.
+Jeden hráč dá *Založit hru* a dostane kód, ostatní dají *Připojit*. Hostitel počítá zápas a posílá stav ostatním. Spojení jde přes místnost na serveru hry (WebSocket `/api/room/KÓD` v `server.mjs`), takže online nezávisí na cizích službách. Když hra běží bez serveru (např. GitHub Pages bez `SOCIAL_API`), použije se PeerJS / WebRTC a záložně veřejný MQTT přes WebSocket. Místnosti BASKET67 jsou oddělené od FIFA67.
 
-Pro testy: `window.HLAVOUNI_NET = 'bc'` (BroadcastChannel mezi panely), `window.HLAVOUNI_PEER`, `window.HLAVOUNI_RELAY`.
+Pro testy: `window.HLAVOUNI_NET = 'bc'` (BroadcastChannel mezi panely), `window.HLAVOUNI_ROOM = false` (bez serveru hry), `window.HLAVOUNI_PEER`, `window.HLAVOUNI_RELAY`.
 
 ## Zveřejnění
 
