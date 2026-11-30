@@ -80,7 +80,7 @@ async function openRoomTransport(room, code) {
 /* ---------- přenos přes server hry (WebSocket) ---------- */
 
 // Adresa místností: server hry na stejné adrese, nebo server z SOCIAL_API (hra na GitHub Pages).
-function roomUrl(code, asHost) {
+function roomUrl(code, asHost, key) {
   if (window.HLAVOUNI_ROOM === false) return null; // testy: bez serveru
   let base;
   try {
@@ -89,7 +89,7 @@ function roomUrl(code, asHost) {
     return null;
   }
   if (base.protocol !== 'http:' && base.protocol !== 'https:') return null;
-  const url = new URL('/api/room/' + code + '?role=' + (asHost ? 'host' : 'guest'), base.origin);
+  const url = new URL('/api/room/' + code + '?role=' + (asHost ? 'host&key=' + key : 'guest'), base.origin);
   url.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
   return url.href;
 }
@@ -101,75 +101,158 @@ function serverMissing() {
   return e;
 }
 
-async function openServerTransport(code, asHost) {
-  const url = roomUrl(code, asHost);
-  if (!url || !('WebSocket' in window)) throw serverMissing();
-  const ws = new WebSocket(url);
-  const mine = {};
-  const others = new Map(); // id -> presence
-  const subs = new Set();
-  let me = '', alive = true;
-  const list = () => [{ peer: me, presence: mine, isMe: true }]
-    .concat([...others].map(([id, presence]) => ({ peer: id, presence, isMe: false })));
-  const notify = () => {
-    const l = list();
-    subs.forEach((fn) => fn(l));
-  };
-  await new Promise((resolve, reject) => {
+// Jedno spojení do místnosti: vrátí WebSocket a úvodní zprávu `hi` (nebo chybu).
+function dialRoom(url) {
+  return new Promise((resolve, reject) => {
+    let ws;
+    try {
+      ws = new WebSocket(url);
+    } catch (e) {
+      reject(serverMissing());
+      return;
+    }
     const t = setTimeout(() => {
       try { ws.close(); } catch (e) { /* nevadí */ }
       reject(serverMissing());
-    }, 5000);
+    }, 8000);
     ws.onmessage = (ev) => {
       let d;
       try { d = JSON.parse(ev.data); } catch (e) { return; }
       if (!d) return;
       if (d.t === 'hi' && typeof d.id === 'string') {
         clearTimeout(t);
-        me = d.id;
-        for (const o of Array.isArray(d.peers) ? d.peers : []) {
-          if (o && typeof o.id === 'string' && o.p && typeof o.p === 'object') others.set(o.id, o.p);
-        }
-        resolve();
-        return;
-      }
-      if (d.t === 'taken' || d.t === 'notfound' || d.t === 'full') {
+        resolve({ ws, hi: d });
+      } else if (d.t === 'taken' || d.t === 'notfound' || d.t === 'full') {
         clearTimeout(t);
         const e = new Error(d.t);
         if (d.t === 'taken') e.type = 'unavailable-id'; // kód hry už má jiný hostitel
         reject(e);
       }
     };
-    ws.onclose = () => {
+    ws.onerror = ws.onclose = () => {
       clearTimeout(t);
       reject(serverMissing());
     };
   });
-  ws.onmessage = (ev) => {
-    let d;
-    try { d = JSON.parse(ev.data); } catch (e) { return; }
-    if (!d || typeof d.id !== 'string' || d.id === me) return;
-    if (d.bye) {
-      if (others.delete(d.id)) notify();
-      return;
-    }
-    if (!d.p || typeof d.p !== 'object') return;
-    others.set(d.id, d.p);
-    notify();
-  };
-  ws.onclose = () => {
-    alive = false;
-    if (others.size) {
-      others.clear();
-      notify();
-    }
+}
+
+// Místnost na serveru hry. Když spojení vypadne (telefon usnul, slabý signál),
+// samo se znovu připojí; hostitel si místnost drží svým klíčem.
+async function openServerTransport(code, asHost) {
+  const key = asHost ? Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('') : '';
+  const url = roomUrl(code, asHost, key);
+  if (!url || !('WebSocket' in window)) throw serverMissing();
+  const mine = {};
+  const others = new Map(); // id -> presence
+  const subs = new Set();
+  let me = '', ws = null, closed = false, dead = false, retry = 0, dropTimer = 0, lostAt = 0;
+  const list = () => [{ peer: me, presence: mine, isMe: true }]
+    .concat([...others].map(([id, presence]) => ({ peer: id, presence, isMe: false })));
+  const notify = () => {
+    const l = list();
+    subs.forEach((fn) => fn(l));
   };
   let timer = 0;
   const send = () => {
     clearTimeout(timer);
     timer = 0;
-    if (alive && ws.readyState === 1) ws.send(JSON.stringify({ p: mine }));
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ p: mine }));
   };
+  const attach = (conn, hi) => {
+    ws = conn;
+    me = hi.id;
+    retry = 0;
+    lostAt = 0;
+    clearTimeout(dropTimer);
+    others.clear();
+    for (const o of Array.isArray(hi.peers) ? hi.peers : []) {
+      if (o && typeof o.id === 'string' && o.p && typeof o.p === 'object') others.set(o.id, o.p);
+    }
+    ws.onmessage = (ev) => {
+      let d;
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (!d || typeof d.id !== 'string' || d.id === me) return;
+      if (d.bye) {
+        if (others.delete(d.id)) notify();
+        return;
+      }
+      if (!d.p || typeof d.p !== 'object') return;
+      others.set(d.id, d.p);
+      notify();
+    };
+    ws.onerror = null;
+    ws.onclose = () => {
+      if (ws !== conn) return;
+      ws = null;
+      if (!closed) lost();
+    };
+  };
+  // spojení vypadlo: zkoušet to znovu; ostatní chvíli držet, ať hra hned nekončí
+  const lost = () => {
+    if (closed || dead) return;
+    if (!lostAt) lostAt = Date.now();
+    clearTimeout(dropTimer);
+    dropTimer = setTimeout(() => {
+      if (others.size) {
+        others.clear();
+        notify();
+      }
+    }, 20000);
+    reconnect(Math.min(5000, 500 * 2 ** retry++));
+  };
+  let pending = 0, dialing = false;
+  const reconnect = (delay) => {
+    clearTimeout(pending);
+    pending = setTimeout(async () => {
+      if (closed || dead || ws || dialing) return;
+      dialing = true;
+      try {
+        const { ws: conn, hi } = await dialRoom(url);
+        dialing = false;
+        if (closed) {
+          conn.close();
+          return;
+        }
+        attach(conn, hi);
+        send();
+        notify();
+      } catch (e) {
+        dialing = false;
+        // po restartu serveru hostitel místnost chvíli zakládá znovu: kamarád to ještě zkouší
+        if ((e && e.server === false) || (e && e.message === 'notfound' && Date.now() - lostAt < 30000)) {
+          lost();
+        } else {
+          // místnost už není (hostitel odešel) nebo kód převzal někdo jiný
+          dead = true;
+          others.clear();
+          notify();
+        }
+      }
+    }, delay);
+  };
+  // po návratu do aplikace se připojit hned
+  const onVisible = () => {
+    if (!document.hidden && !ws && !closed && !dead) reconnect(0);
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onVisible);
+  // zavřená stránka: dát ostatním hned vědět (ne až po vypršení místnosti)
+  const onHide = (e) => {
+    if (e.persisted || !ws || ws.readyState !== 1) return;
+    try { ws.send(JSON.stringify({ bye: 1 })); } catch (err) { /* nevadí */ }
+  };
+  window.addEventListener('pagehide', onHide);
+
+  let first;
+  try {
+    first = await dialRoom(url);
+  } catch (e) {
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('online', onVisible);
+    window.removeEventListener('pagehide', onHide);
+    throw e;
+  }
+  attach(first.ws, first.hi);
   // ozvat se každou sekundu, i když se nic nemění (hostitel tak ví, že kamarád je pořád tady)
   const beat = setInterval(() => {
     if (!timer) send();
@@ -188,12 +271,21 @@ async function openServerTransport(code, asHost) {
       if (patch.in !== undefined) send();
       else if (!timer) timer = setTimeout(send, 25);
     },
-    connected: () => alive,
+    connected: () => !!ws && ws.readyState === 1,
     close() {
+      closed = true;
       clearInterval(beat);
       clearTimeout(timer);
-      alive = false;
-      try { ws.close(); } catch (e) { /* nevadí */ }
+      clearTimeout(pending);
+      clearTimeout(dropTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+      window.removeEventListener('pagehide', onHide);
+      if (ws) {
+        send();
+        try { ws.send(JSON.stringify({ bye: 1 })); } catch (e) { /* nevadí */ }
+        try { ws.close(); } catch (e) { /* nevadí */ }
+      }
     },
   };
 }
@@ -656,17 +748,28 @@ const Net = {
     const kind = await this.detect();
     if (kind === 'room') return openRoomTransport(this.room, code);
     if (kind === 'peer') {
-      // nejdřív vlastní server hry, veřejné servery jen když tu žádný není
+      // nejdřív vlastní server hry, veřejné servery jen jako záloha
+      let missing = false; // server hru nezná
       if (this.server !== false) {
         try {
           const t = await openServerTransport(code, asHost);
           this.server = true;
-          return t;
+          if (!asHost) return t;
+          // hostitel poslouchá i na veřejných přenosech: najde ho i kamarád se starší verzí
+          // hry nebo ten, komu se k serveru nepodařilo připojit
+          const hub = combineTransports(t);
+          openPeerTransport(code, true).then((p) => hub.add(p), () => {});
+          openRelayTransport(code, true).then((r) => hub.add(r), () => {});
+          return hub;
         } catch (e) {
-          if (!(e && e.server === false)) throw e;
-          // server dřív fungoval: nejspíš jen vypadl internet, nehledat jinde
-          if (this.server === true) throw e;
-          this.server = false;
+          if (e && e.message === 'notfound' && !asHost) {
+            // na serveru hra není: hostitel může mít starší verzi nebo jet přes zálohu
+            missing = true;
+          } else if (!(e && e.server === false)) {
+            throw e;
+          } else if (this.server !== true) {
+            this.server = false;
+          }
         }
       }
       if (asHost) {
@@ -695,8 +798,12 @@ const Net = {
       try {
         return await openPeerTransport(code, false);
       } catch (e) {
-        if (this.onFallback) this.onFallback();
-        return openRelayTransport(code, false);
+        if (this.onFallback && !missing) this.onFallback();
+        try {
+          return await openRelayTransport(code, false);
+        } catch (err) {
+          throw missing ? new Error('notfound') : err;
+        }
       }
     }
     if (kind === 'bc') return openBroadcastTransport(code);
